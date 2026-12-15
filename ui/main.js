@@ -522,10 +522,12 @@ function renderFight() {
     const b = button(`${chosen ? '◎ ' : ''}${e.name} · ХП ${f.hp}/${f.maxHp} · ${f.distance} м`,
       () => { fightChoice.target = i; renderGame(); }, chosen ? 'btn target' : 'btn btn-ghost target');
     box.append(b);
+    // Підказка про рух цього ворога (БІЙ-18): правдива не завжди.
+    const h = combat.hints?.[i];
+    if (h) box.append(el('p', 'muted small hint', `«${h.text}»`));
   }
   if ((combat.reserve ?? []).length > 0) box.append(el('p', 'muted small', `Поруч ще ${combat.reserve.length} — підійдуть, коли когось повалите.`));
-  const hint = content.enemies[combat.enemies[fightChoice.target].id].hint;
-  if (hint) box.append(el('p', 'muted small', hint));
+
 
   // Зброя в руках.
   const w = weaponInSlot(current, content.combat, combat.slot);

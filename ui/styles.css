@@ -131,3 +131,4 @@ details.module .btn, details.module button { margin-top: 8px; }
 .btn.target { display: block; width: 100%; text-align: left; margin-bottom: 6px; }
 .row.three { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 .row.three .btn { padding-left: 4px; padding-right: 4px; font-size: 0.9em; }
+.hint { margin: -2px 0 8px 4px; }

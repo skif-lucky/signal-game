@@ -277,6 +277,10 @@ export function startFight(state, ctx) {
     log: [],
     result: null, // 'dead' — персонаж загинув
   };
+  // Наміри ворогів на перший хід і підказки про них (БІЙ-18).
+  const rng2 = restoreRng(next.rng);
+  planTurn(rng2, next, ctx);
+  next.rng = rng2.getState();
   return { ok: true, state: next, events: ['fightStarted'] };
 }
 
@@ -335,9 +339,8 @@ export function fightTurn(state, ctx, choice) {
   const visPlayer = sideVisibility(s, 'player');
   const visEnemies = sideVisibility(s, 'enemies');
 
-  // 1. Вороги потай обирають, куди відійти й куди цілити (БІЙ-04).
-  const plan = enemyIntents(rng, c.enemies.length);
-  surround(plan, c.enemies, ctx.enemies);
+  // 1. Наміри ворогів обрано ще в кінці минулого ходу — про них були підказки (БІЙ-04, 18).
+  const plan = c.plan?.intents?.length === c.enemies.length ? c.plan : rollPlan(rng, c.enemies, ctx);
   // Оглушений ворог цього ходу нічого не робить і не ухиляється.
   const intents = plan.intents.map((it, i) => {
     const f = c.enemies[i];
@@ -422,9 +425,10 @@ export function fightTurn(state, ctx, choice) {
     log.push(`Підходить ще: ${ctx.enemies[joined.id].name} (${joined.distance} м).`);
   }
 
-  s.rng = rng.getState();
   s.raid.combat.log = log;
   s.raid.combat.turn += 1;
+  if (!isDead(s)) planTurn(rng, s, ctx); // наміри й підказки на наступний хід
+  s.rng = rng.getState();
 
   // 4. Кінець бою.
   if (isDead(s)) {
@@ -516,6 +520,48 @@ export function canAimParts(weapon, item) {
 // На скільки метрів ворог наближається за хід (з перебитою ногою — повільніше).
 function enemyStep(foe, meters) {
   return Math.max(1, Math.round(meters * (foe.slowed ? SLOWED_FACTOR : 1)));
+}
+
+// ---------- Підказки про рух ворога (БІЙ-18) ----------
+
+// Правдивість підказки: 📝 60% + 1% за кожен пункт «Спостережливості», не більше 90%.
+export const HINT_BASE_ACCURACY = 0.6;
+export const HINT_PER_OBSERVATION = 0.01;
+export const HINT_MAX_ACCURACY = 0.9;
+export const HINT_TEXTS = {
+  people: { left: 'зиркає ліворуч', center: 'дивиться просто на вас', right: 'зиркає праворуч' },
+  animals: { left: 'припадає до землі ліворуч', center: 'напружився прямо перед вами', right: 'припадає до землі праворуч' },
+};
+
+export function hintAccuracy(state) {
+  const observation = state.player.skills?.observation ?? 0;
+  return round2(Math.min(HINT_MAX_ACCURACY, HINT_BASE_ACCURACY + HINT_PER_OBSERVATION * observation));
+}
+
+// Підказка про те, куди відійде ворог: правдива з імовірністю accuracy,
+// інакше показує один з двох інших напрямків.
+export function makeHint(rng, pos, accuracy) {
+  if (rng.chance(accuracy)) return pos;
+  return rng.pick(DIRECTIONS.filter((d) => d !== pos));
+}
+
+function rollPlan(rng, foes, ctx) {
+  const plan = enemyIntents(rng, foes.length);
+  surround(plan, foes, ctx.enemies);
+  return plan;
+}
+
+// Обирає наміри ворогів на наступний хід і готує підказки (змінює state на місці).
+function planTurn(rng, state, ctx) {
+  const c = state.raid.combat;
+  c.plan = rollPlan(rng, c.enemies, ctx);
+  const accuracy = hintAccuracy(state);
+  c.hints = c.enemies.map((f, i) => {
+    if (f.hp <= 0) return null;
+    const dir = makeHint(rng, c.plan.intents[i].pos, accuracy);
+    const group = ctx.enemies[f.id].group === 'animals' ? 'animals' : 'people';
+    return { dir, text: `${ctx.enemies[f.id].name} ${HINT_TEXTS[group][dir]}` };
+  });
 }
 
 // ---------- Кілька ворогів і безпечний напрямок (БІЙ-15, 16) ----------
