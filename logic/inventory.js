@@ -83,9 +83,9 @@ function isStackable(catalog, item) {
 
 // Без рюкзака — лише кишені. 📝 2 слоти.
 export const POCKET_SLOTS = 2;
-// Максимальна вага: 📝 20 кг + 3 кг за одиницю Сили (ІНВ-04).
+// Максимальна вага: 20 кг + 1 кг за одиницю Сили (ІНВ-04, рішення автора 15.12.2026).
 export const BASE_CARRY_KG = 20;
-export const CARRY_KG_PER_STRENGTH = 3;
+export const CARRY_KG_PER_STRENGTH = 1;
 // Перевантаження — не більше +30% (ІНВ-05).
 export const OVERLOAD_FACTOR = 1.3;
 // Захищений контейнер на старті: 3 слоти, 📝 3 кг (ІНВ-07).

@@ -2,12 +2,15 @@
 // (PLAN B14, SPEC ПРС-04, ПРС-06).
 //
 // Травми лежать у state.player.traumas — список об'єктів:
-//   { type: 'bleed_light' | 'bleed_heavy', minutesLeft }  — кровотеча;
+//   { type: 'bleed_light' | 'bleed_heavy', healsAt? }    — кровотеча
+//     (healsAt — реальний час, коли вона сама зупиниться в укритті);
 //   { type: 'fracture_arm' } / { type: 'fracture_leg' }   — переломи.
 // Знеболювальне: state.player.painkillerMinutes — скільки хвилин ще діє.
 //
-// Кровотеча щохвилини знімає ХП і водний баланс, поки її не зупинять
-// (бинт; важку — джгут, потім бинт) або поки не зупиниться сама.
+// Кровотеча у вилазці щохвилини знімає ХП і водний баланс і сама НЕ
+// зупиняється — лише бинт (важку — джгут, потім бинт). В укритті
+// кровотеча зупиняється сама за реальний час (рішення автора 15.12.2026).
+// Травми лікуються лише поза боєм.
 // Перелом знімає лише шина. Знеболювальне приглушує штрафи від травм
 // (точність, швидкість), але не лікує й не зупиняє кровотечу.
 //
@@ -25,10 +28,11 @@ export const TRAUMA_NAMES = {
   fracture_leg: 'Перелом ноги',
 };
 
-// 📝 Втрати за годину й час, за який кровотеча зупиняється сама.
+// Втрати за ігрову годину у вилазці (📝) і реальні хвилини, за які
+// кровотеча зупиняється сама в укритті (рішення автора: 15 і 45 хв).
 export const BLEEDING = {
-  bleed_light: { hpPerHour: 6, waterPerHour: 4, stopsAfter: 30 },
-  bleed_heavy: { hpPerHour: 20, waterPerHour: 8, stopsAfter: 120 },
+  bleed_light: { hpPerHour: 6, waterPerHour: 4, shelterRealMinutes: 15 },
+  bleed_heavy: { hpPerHour: 20, waterPerHour: 8, shelterRealMinutes: 45 },
 };
 // 📝 Перелом руки: точність ×0,7. Перелом ноги: крок довший ×1,5.
 export const ARM_FRACTURE_ACCURACY = 0.7;
@@ -66,15 +70,15 @@ export function addTrauma(state, type) {
   if (type.startsWith('bleed')) {
     if (type === 'bleed_light' && has(next, 'bleed_heavy')) return next;
     next.player.traumas = list.filter((t) => !t.type.startsWith('bleed'));
-    next.player.traumas.push({ type, minutesLeft: BLEEDING[type].stopsAfter });
+    next.player.traumas.push({ type });
   } else if (!has(next, type)) {
     list.push({ type });
   }
   return next;
 }
 
-// Минуло minutes хвилин: кровотеча знімає ХП і воду, зупиняється сама,
-// знеболювальне слабшає. Повертає { state, events }.
+// Минуло minutes хвилин вилазки: кровотеча знімає ХП і воду (сама не
+// зупиняється), знеболювальне слабшає. Повертає { state, events }.
 export function applyTraumaTime(state, minutes) {
   const next = cloneState(state);
   const p = next.player;
@@ -84,13 +88,9 @@ export function applyTraumaTime(state, minutes) {
   for (const t of p.traumas) {
     const rule = BLEEDING[t.type];
     if (!rule) continue;
-    const active = Math.min(minutes, t.minutesLeft); // кровить лише до самозупинки
-    p.hp = round2(Math.max(0, p.hp - rule.hpPerHour * active / 60));
-    p.water = round2(Math.max(0, p.water - rule.waterPerHour * active / 60));
-    t.minutesLeft -= active;
-    if (t.minutesLeft <= 0) events.push('bleedStopped');
+    p.hp = round2(Math.max(0, p.hp - rule.hpPerHour * minutes / 60));
+    p.water = round2(Math.max(0, p.water - rule.waterPerHour * minutes / 60));
   }
-  p.traumas = p.traumas.filter((t) => !BLEEDING[t.type] || t.minutesLeft > 0);
 
   if (painkillerActive(next)) {
     p.painkillerMinutes = Math.max(0, p.painkillerMinutes - minutes);
@@ -98,6 +98,44 @@ export function applyTraumaTime(state, minutes) {
   }
   if (p.hp <= 0) events.push('death');
   return { state: next, events };
+}
+
+// ---------- Кровотеча в укритті (реальний час) ----------
+
+// Повернулися в укриття: кожна кровотеча отримує час, коли зупиниться сама.
+// now — реальний час (рядок ISO), його передає екран.
+export function startShelterHealing(state, now) {
+  const next = cloneState(state);
+  const base = Date.parse(now);
+  for (const t of next.player.traumas) {
+    const rule = BLEEDING[t.type];
+    if (rule && !t.healsAt) t.healsAt = new Date(base + rule.shelterRealMinutes * 60000).toISOString();
+  }
+  return next;
+}
+
+// В укритті минув реальний час: зупиняються кровотечі, чий час настав.
+// У вилазці нічого не робить. Повертає { state, events }.
+export function applyShelterHealing(state, now) {
+  if (state.raid) return { state, events: [] };
+  const next = cloneState(state);
+  const t0 = Date.parse(now);
+  const before = next.player.traumas.length;
+  next.player.traumas = next.player.traumas.filter((t) => !(BLEEDING[t.type] && t.healsAt && Date.parse(t.healsAt) <= t0));
+  return { state: next, events: next.player.traumas.length < before ? ['bleedStopped'] : [] };
+}
+
+// Вийшли у вилазку з незагоєною кровотечею: вона знову кровить і сама не мине.
+export function stopShelterHealing(state) {
+  const next = cloneState(state);
+  for (const t of next.player.traumas) delete t.healsAt;
+  return next;
+}
+
+// Скільки реальних хвилин лишилося до зупинки кровотечі в укритті (або null).
+export function shelterHealingLeft(trauma, now) {
+  if (!trauma.healsAt) return null;
+  return Math.max(0, Math.ceil((Date.parse(trauma.healsAt) - Date.parse(now)) / 60000));
 }
 
 // Множник точності від травм (частина К_стану, SPEC БІЙ-06).
@@ -115,6 +153,11 @@ export function traumaStepFactor(state) {
 // Застосовує ефект предмета (без витрати самого предмета — це робить useItem).
 // Повертає { ok, state, events } або { ok: false, error }, якщо предмет зараз марний.
 export function applyItemEffect(state, effect) {
+  // Кровотечі й переломи лікуються лише поза боєм (рішення автора 15.12.2026).
+  // Бій позначається state.raid.combat (з'явиться разом з боєм).
+  if (state.raid?.combat && (effect.bleed || effect.splint)) {
+    return { ok: false, error: 'Травми лікуються лише поза боєм' };
+  }
   const next = cloneState(state);
   const p = next.player;
   const events = [];
@@ -123,7 +166,7 @@ export function applyItemEffect(state, effect) {
   if (effect.bleed === 'heavy' && has(next, 'bleed_heavy')) {
     // Джгут: важка → легка, далі потрібен бинт.
     p.traumas = p.traumas.filter((t) => t.type !== 'bleed_heavy');
-    p.traumas.push({ type: 'bleed_light', minutesLeft: BLEEDING.bleed_light.stopsAfter });
+    p.traumas.push({ type: 'bleed_light' });
     events.push('bleedReduced');
     useful = true;
   } else if (effect.bleed === 'light' && has(next, 'bleed_light')) {

@@ -17,7 +17,7 @@ import { cloneState } from './state.js';
 import { ContentError } from './content.js';
 import { passTime } from './actions.js';
 import { previewTime } from './time.js';
-import { traumaStepFactor } from './traumas.js';
+import { traumaStepFactor, stopShelterHealing } from './traumas.js';
 
 export const DANGER_LEVELS = ['safe', 'medium', 'danger'];
 export const DANGER_NAMES = { safe: 'безпечна', medium: 'середня', danger: 'небезпечна' };
@@ -172,7 +172,7 @@ export function startRaid(state, locations, locationId, ctx = {}) {
   if (!location) return fail(`Невідома локація «${locationId}»`);
   if (!isUnlocked(state, location)) return fail(`Локація закрита: ${lockReason(state, location)}`);
 
-  const next = cloneState(state);
+  const next = stopShelterHealing(state); // незагоєна кровотеча знову кровить
   next.raid = {
     location: location.id,
     cell: [...location.entry],

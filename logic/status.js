@@ -15,8 +15,9 @@ import { cloneState } from './state.js';
 
 // ---------- Витрата за годину ігрового часу (📝) ----------
 
-export const SATIETY_PER_HOUR = 2; // ситість 100 → 0 за 50 год
-export const WATER_PER_HOUR = 3; // водний баланс 100 → 0 за ~33 год
+// Рішення автора 15.12.2026.
+export const SATIETY_PER_HOUR = 4; // ситість 100 → 0 за 25 год
+export const WATER_PER_HOUR = 5; // водний баланс 100 → 0 за 20 год
 export const OVERLOAD_DRAIN_FACTOR = 1.2; // перевантаження — швидше (ІНВ-05)
 
 // ---------- Пороги (ПРС-05, 📝) ----------

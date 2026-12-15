@@ -18,7 +18,9 @@ import {
 import { exportReminderDue } from '../logic/transfer.js';
 import { previewTime, describeTime, formatDuration } from '../logic/time.js';
 import { describeStatus } from '../logic/status.js';
-import { TRAUMA_NAMES, painkillerActive } from '../logic/traumas.js';
+import {
+  TRAUMA_NAMES, painkillerActive, startShelterHealing, applyShelterHealing, shelterHealingLeft,
+} from '../logic/traumas.js';
 import {
   startRaid, move, setMode, travelLink, returnHome, canReturnHome, refreshUnlocks, lockReason,
   zoneAt, linkAt, isRevealed, isAdjacent, cellName, previewStep, DANGER_NAMES,
@@ -46,7 +48,10 @@ const nowIso = () => new Date().toISOString();
 // Стан персонажа: показники й травми (SPEC ПРС-02, ПРС-04).
 function statusLines(card) {
   card.append(el('p', null, describeStatus(current)));
-  const traumas = current.player.traumas.map((t) => TRAUMA_NAMES[t.type]);
+  const traumas = current.player.traumas.map((t) => {
+    const left = shelterHealingLeft(t, nowIso());
+    return left === null ? TRAUMA_NAMES[t.type] : `${TRAUMA_NAMES[t.type]} (мине за ${left} хв)`;
+  });
   if (painkillerActive(current)) traumas.push('діє знеболювальне');
   if (traumas.length > 0) card.append(el('p', 'danger small', traumas.join(' · ')));
 }
@@ -167,10 +172,32 @@ function confirmDelete(slot) {
 
 // ---------- Екран 2: укриття ----------
 
+// В укритті кровотеча минає за реальний час (SPEC ПРС-06а): перевіряємо
+// при кожному показі екрана й раз на 30 секунд, поки екран відкритий.
+let healingTimer = null;
+function checkShelterHealing() {
+  if (!current || current.raid) return;
+  const r = applyShelterHealing(current, nowIso());
+  if (r.events.length === 0) return;
+  const saved = autosave(storage, r.state, nowIso());
+  current = saved.ok ? saved.state : r.state;
+  message = 'Кровотеча зупинилася.';
+}
+
 function renderGame() {
+  clearInterval(healingTimer);
   if (current.raid) {
     renderRaid();
     return;
+  }
+  checkShelterHealing();
+  if (current.player.traumas.some((t) => t.healsAt)) {
+    healingTimer = setInterval(() => {
+      if (!current || current.raid) return;
+      const before = current.player.traumas.length;
+      checkShelterHealing();
+      if (current.player.traumas.length !== before) renderGame();
+    }, 30000);
   }
   app.replaceChildren();
   app.append(el('p', 'label', `УКРИТТЯ · СЛОТ ${getActiveSlot(storage)}`));
@@ -310,7 +337,9 @@ function doAction(action) {
     renderGame();
     return;
   }
-  const unlocked = refreshUnlocks(r.state, content.locations);
+  // Повернулися в укриття — кровотеча почне гоїтися за реальним часом.
+  const afterHome = (r.events ?? []).includes('home') ? startShelterHealing(r.state, nowIso()) : r.state;
+  const unlocked = refreshUnlocks(afterHome, content.locations);
   const texts = (r.events ?? []).map((e) => EVENT_TEXT[e]).filter(Boolean);
   if (unlocked.opened.length > 0) {
     texts.push(`Відкрито: ${unlocked.opened.map((id) => content.locations[id].name).join(', ')}.`);
