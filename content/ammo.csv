@@ -1,0 +1,6 @@
+id;caliber;type;damageMult;penetration;accuracyMult;bleedBonus;note
+ammo_9;9mm;basic;1;1;1;0;📝 пробиття — власна шкала 1–6
+ammo_9_plus;9mm;plus;1,15;2;1;0;Зелений порох: шкода +, пробиття +1
+ammo_12;12ga;basic;1;1;1;0;Дріб
+ammo_545;5.45;basic;1;3;1;0;
+ammo_545_exp;5.45;expansive;1,35;1;1;0,2;Червоний порох: сильна без броні, слабка проти броні

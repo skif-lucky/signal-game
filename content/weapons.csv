@@ -1,0 +1,7 @@
+id;class;caliber;damage;shots;accuracy;range;wearPerFight;note
+pistol_9;pistol;9mm;18;1;0,75;25;1;📝 усі числа — чернетка для балансування
+smg_9;smg;9mm;12;10;0,55;30;2;Черга: 10 куль за хід
+shotgun_12;shotgun;12ga;8;8;0,6;20;2;8 дробин за постріл
+rifle_545;rifle;5.45;22;10;0,6;60;2;Черга: 10 куль за хід
+axe;axe;;40;1;0,8;2;0;Холодна зброя: б'є лише впритул
+knife_bayonet;knife;;20;2;0,8;2;0;Два удари за хід

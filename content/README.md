@@ -25,4 +25,8 @@
 |---|---|---|
 | `items.csv` | Усі предмети гри: те, що потрібно інвентарю | `id`, `name` — назва, `category` — вид (weapon, ammo, medical…), `weight` — кг за штуку, `stack` — скільки в одній стопці (1 — не складається), `slot` — куди вдягається, `belt` — можна на пояс (так/ні), `backpackSlots` — слоти рюкзака, `maxCondition` — максимальний стан (для зброї й броні), `note` — примітка |
 
+| `weapons.csv` | Бойові числа зброї | `id`, `class` — клас (pistol, smg, shotgun, rifle, dmr, sniper, mg, axe, knife), `caliber` — калібр (порожньо для холодної), `damage` — шкода кулі, `shots` — кулі за хід, `accuracy` — точність 0–1, `range` — ефективна дальність, м, `wearPerFight` — знос за бій |
+| `ammo.csv` | Патрони | `id`, `caliber`, `type` (basic, plus, ap, expansive), `damageMult` — множник шкоди, `penetration` — клас пробиття 0–6, `accuracyMult`, `bleedBonus` — додатковий шанс кровотечі |
+| `armor.csv` | Броня й шоломи | `id`, `armorClass` — клас захисту 1–6, `covers` — torso (броня) або head (шолом) |
+
 Бойові числа зброї, патронів і броні — в окремих таблицях (`weapons.csv`, `ammo.csv`, `armor.csv`), з тим самим `id`, що в `items.csv`.
