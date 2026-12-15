@@ -514,6 +514,7 @@ function renderFight() {
       () => { fightChoice.target = i; renderGame(); }, chosen ? 'btn target' : 'btn btn-ghost target');
     box.append(b);
   }
+  if ((combat.reserve ?? []).length > 0) box.append(el('p', 'muted small', `Поруч ще ${combat.reserve.length} — підійдуть, коли когось повалите.`));
   const hint = content.enemies[combat.enemies[fightChoice.target].id].hint;
   if (hint) box.append(el('p', 'muted small', hint));
 

@@ -10,8 +10,10 @@
 // Шанс влучання = точність зброї × патрона × стану зброї
 //               × К_дистанції × К_видимості × К_стану (голод, спрага, перелом руки).
 //               × К_навички (skillLevel; самі навички з'являться в B33).
-// Черги й дріб розлітаються за напрямками (spreadShots, B18). Кілька ворогів
-// з безпечним напрямком — у B19, частини тіла — у B20, гранати — у B21.
+// Черги й дріб розлітаються за напрямками (spreadShots, B18).
+// Кілька ворогів (до 4 одночасно, решта підходить згодом) і безпечний напрямок:
+// за хід вороги разом ніколи не цілять в усі три боки (enemyIntents, B19).
+// Частини тіла — у B20, гранати — у B21.
 //
 // Пачка патронів (БІЙ-01): на бій — одна пачка на кожну зброю, з якої
 // справді стріляли; списується при першому пострілі з неї. У бою лише з
@@ -55,6 +57,9 @@ export const EXTENDED_MAG_SHOTS = 4; // збільшений магазин: 10 
 export const SINGLE_SKILL_BONUS = 0.2; // одиночний постріл: навичка 1,0 → точність ×1,2
 export const START_ACCURACY = 5; // стартова характеристика «Точність» (ПРС-09)
 export const SKILL_PER_POINT = 0.02; // кожен пункт понад старт — +0,02 навички
+// Кілька ворогів (БІЙ-15, 16):
+export const MAX_FIGHTERS = 4; // одночасно в бою; решта підходить, коли когось повалено
+export const SAFE_STRAY_FACTOR = 0.25; // розлітні кулі в безпечний напрямок — у 4 рази рідше
 export const ENEMY_ARMOR_CONDITION = 100; // стан броні ворога на початку бою
 
 const fail = (error) => ({ ok: false, error });
@@ -202,12 +207,15 @@ export function startFight(state, ctx) {
     return foe;
   });
   next.rng = rng.getState();
+  const active = foes.slice(0, MAX_FIGHTERS);
+  const reserve = foes.slice(MAX_FIGHTERS); // підійдуть пізніше
   // Перша зброя, якою можна воювати: зброя 1, зброя 2, інакше холодна (БІЙ-02).
   const slot = ['weapon1', 'weapon2'].find((s) => !weaponInSlot(next, data, s).error) ?? 'melee';
   next.raid.combat = {
     turn: 1,
     slot,
-    enemies: foes,
+    enemies: active,
+    reserve,
     packs: {}, // слот → id патрона, з якого вже стріляли (пачку списано)
     smallOnly: next.raid.encounter.enemies.every((f) => ctx.enemies[f.id].small),
     log: [],
@@ -257,7 +265,9 @@ export function fightTurn(state, ctx, choice) {
   const vis = visibility(s);
 
   // 1. Вороги потай обирають, куди відійти й куди цілити (БІЙ-04).
-  const intents = c.enemies.map((f) => (f.hp > 0 ? { pos: rng.pick(DIRECTIONS), aim: rng.pick(DIRECTIONS) } : null));
+  const plan = enemyIntents(rng, c.enemies.length);
+  const intents = plan.intents.map((it, i) => (c.enemies[i].hp > 0 ? it : null));
+  const safe = plan.safe;
 
   // 2. Дія гравця.
   if (choice.action === 'switch') {
@@ -298,8 +308,16 @@ export function fightTurn(state, ctx, choice) {
   // 3. Вороги діють. 📝 Повалений цього ходу ворог уже не стріляє.
   c.enemies.forEach((f, i) => {
     if (f.hp <= 0 || !intents[i]) return;
-    s = enemyActs(rng, s, ctx, f, intents[i], dodge, vis, log);
+    s = enemyActs(rng, s, ctx, f, intents[i], dodge, safe, vis, log);
   });
+
+  // Замість поваленого підходить наступний ворог з тих, що чекали (БІЙ-15).
+  const reserve = s.raid.combat.reserve ?? [];
+  while (reserve.length > 0 && s.raid.combat.enemies.filter((f) => f.hp > 0).length < MAX_FIGHTERS) {
+    const joined = reserve.shift();
+    s.raid.combat.enemies.push(joined);
+    log.push(`Підходить ще: ${ctx.enemies[joined.id].name} (${joined.distance} м).`);
+  }
 
   s.rng = rng.getState();
   s.raid.combat.log = log;
@@ -310,7 +328,7 @@ export function fightTurn(state, ctx, choice) {
     s.raid.combat.result = 'dead';
     return { ok: true, state: s, events: ['dead'], log };
   }
-  if (s.raid.combat.enemies.every((f) => f.hp <= 0)) return finishFight(s, ctx, log);
+  if (s.raid.combat.enemies.every((f) => f.hp <= 0) && reserve.length === 0) return finishFight(s, ctx, log);
   return { ok: true, state: s, events: [], log };
 }
 
@@ -344,6 +362,25 @@ export function rollPlayerHits(rng, state, attack, foe, intent, dir, vis) {
   const spread = spreadShots(n, dir, BURST_MAIN_SHARE + BURST_SKILL_SHARE * skill);
   const strayChance = round2(Math.min(1, chance * STRAY_ACCURACY * (1 + skill)));
   return countHits(rng, spread[intent.pos], guessed ? chance : strayChance);
+}
+
+// ---------- Кілька ворогів і безпечний напрямок (БІЙ-15, 16) ----------
+
+// Наміри ворогів на хід: куди кожен відійде (pos) і куди цілить (aim).
+// Спершу обирається безпечний напрямок — у нього ніхто не цілить.
+export function enemyIntents(rng, count) {
+  const safe = rng.pick(DIRECTIONS);
+  const aims = DIRECTIONS.filter((d) => d !== safe);
+  const intents = [];
+  for (let i = 0; i < count; i++) intents.push({ pos: rng.pick(DIRECTIONS), aim: rng.pick(aims) });
+  return { safe, intents };
+}
+
+// Шанс, що одна ворожа куля влучить у гравця: прицільна — повний;
+// розлітна — ×0,5; розлітна в безпечний напрямок — ще ×0,25.
+export function enemyBulletChance({ chance, aimed, safe }) {
+  if (aimed) return chance;
+  return round2(chance * STRAY_ACCURACY * (safe ? SAFE_STRAY_FACTOR : 1));
 }
 
 // ---------- Черги й дріб (БІЙ-09, 10, 10а) ----------
@@ -381,7 +418,7 @@ function countHits(rng, n, chance) {
 }
 
 // Хід одного ворога: тварина біжить або кусає, людина підходить або стріляє.
-function enemyActs(rng, state, ctx, foe, intent, dodge, vis, log) {
+function enemyActs(rng, state, ctx, foe, intent, dodge, safe, vis, log) {
   const def = ctx.enemies[foe.id];
   const data = ctx.combat;
   let s = state;
@@ -416,7 +453,7 @@ function enemyActs(rng, state, ctx, foe, intent, dodge, vis, log) {
   // Одиночний постріл — лише в напрямок прицілу; черга й дріб розлітаються (БІЙ-09).
   const n = burstSize(weapon, null);
   const atPlayer = n === 1 ? (intent.aim === dodge ? 1 : 0) : spreadShots(n, intent.aim)[dodge];
-  const hits = countHits(rng, atPlayer, intent.aim === dodge ? chance : round2(chance * STRAY_ACCURACY));
+  const hits = countHits(rng, atPlayer, enemyBulletChance({ chance, aimed: intent.aim === dodge, safe: dodge === safe }));
   if (hits === 0) {
     log.push(`${def.name} стріляє ${DIRECTION_NAMES[intent.aim]} — мимо.`);
     return s;
