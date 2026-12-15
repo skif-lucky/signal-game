@@ -7,6 +7,7 @@
 import { el, button } from './dom.js';
 import { cityMap } from '../logic/city-map.js';
 import { startRaid } from '../logic/raid.js';
+import { weaponInSlot } from '../logic/combat.js';
 import { previewTime } from '../logic/time.js';
 
 let opened = null; // яку локацію розгорнуто
@@ -63,6 +64,8 @@ function details(loc, ctx) {
   if (loc.links.length) line('Перехід до', loc.links.join(', '));
   if (loc.deathMark) box.append(el('p', 'danger small', '✝ Тут місце вашої загибелі — частина речей ще може лежати.'));
   box.append(el('p', 'muted small', '◇ безпечна · ◆ середня · ▲ небезпечна зона'));
+  // Перед виходом: чи є патрони до вогнепальної зброї (вони мають бути в рюкзаку).
+  if (loc.open) for (const w of readiness(ctx.state, content)) box.append(el('p', 'danger small', w));
   const go = button(loc.open ? `Вийти в «${loc.name}»` : `Закрито: ${loc.reason}`,
     () => { opened = null; ctx.doAction((s) => startRaid(s, content.locations, loc.id, ctx.gameCtx)); });
   go.disabled = !loc.open;
@@ -72,4 +75,21 @@ function details(loc, ctx) {
 
 export function resetMapSelection() {
   opened = null;
+}
+
+// Попередження перед вилазкою: зброя без патронів у рюкзаку, порожні слоти зброї.
+function readiness(state, content) {
+  const out = [];
+  let guns = 0;
+  for (const slot of ['weapon1', 'weapon2']) {
+    const item = state.inventory.equipment[slot];
+    if (!item) continue;
+    guns++;
+    const w = weaponInSlot(state, content.combat, slot);
+    if (!w.error) continue;
+    const ammo = w.error.includes('патрон') ? ' Патрони мають бути з собою: Інвентар → склад → «У рюкзак».' : '';
+    out.push(`⚠ ${content.catalog[item.id].name}: ${w.error.toLowerCase()}.${ammo}`);
+  }
+  if (guns === 0) out.push('⚠ Вогнепальної зброї немає — у бою лише холодна.');
+  return out;
 }

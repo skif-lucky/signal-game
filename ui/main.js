@@ -56,6 +56,7 @@ import { renderCharacter } from './character-ui.js';
 import { renderInventory, resetInventorySelection } from './inventory-ui.js';
 import { giveStartKit } from '../logic/start-kit.js';
 import { pickNote } from '../logic/notes.js';
+import { applyShelterRest } from '../logic/rest.js';
 import {
   icon, screenHeader, timeLine, section, statusBars, statusCompact, pictureSlot, handNote,
 } from './parts.js';
@@ -229,6 +230,15 @@ function checkShelterHealing() {
     : 'Кровотеча зупинилася.';
 }
 
+// Відпочинок в укритті (УКР-08): показники відновлюються в реальному часі.
+function checkShelterRest() {
+  if (!current || current.raid) return;
+  const r = applyShelterRest(current, nowIso());
+  if (!r.changed) return;
+  const saved = autosave(storage, r.state, nowIso());
+  current = saved.ok ? saved.state : r.state;
+}
+
 // Покращення модулів теж ідуть у реальному часі (ЧАС-01).
 function checkUpgrades() {
   if (!current) return;
@@ -281,6 +291,7 @@ function renderModules() {
       body.append(el('p', 'small', `Рівень ${info.level}: ${info.data.effect}`));
       body.append(el('p', 'muted small', info.data.minutes === 0 ? 'Час: одразу' : `Час: ${formatDuration(info.data.minutes)} реального часу`));
       for (const c of info.checks) body.append(el('p', c.ok ? 'small' : 'danger small', `${c.ok ? '✓' : '✗'} ${c.text}`));
+      if (info.data.requiresItems.length > 0) body.append(el('p', 'muted small', 'Предмети беруться зі складу: Інвентар → «Усе з рюкзака на склад».'));
       if (!info.ok) body.append(el('p', 'muted small', info.reason));
       const go = button('Покращити', () => doAction((s) => startUpgrade(s, content.shelter, module.id, content.catalog, nowIso())));
       go.disabled = !info.ok;
@@ -390,17 +401,20 @@ function renderGame() {
     return;
   }
   checkShelterHealing();
+  checkShelterRest();
   checkUpgrades();
-  if (current.player.traumas.some((t) => t.healsAt) || current.shelter.upgrades.length > 0) {
-    healingTimer = setInterval(() => {
-      if (!current || current.raid) return;
-      const before = current.player.traumas.length;
-      const upgrades = current.shelter.upgrades.length;
-      checkShelterHealing();
-      checkUpgrades();
-      if (current.player.traumas.length !== before || current.shelter.upgrades.length !== upgrades) renderGame();
-    }, 30000);
-  }
+  // Поки екран укриття відкритий — перевіряємо раз на 30 секунд.
+  healingTimer = setInterval(() => {
+    if (!current || current.raid || screen !== 'main') return;
+    const before = JSON.stringify([current.player.traumas.length, current.shelter.upgrades.length,
+      Math.round(current.player.hp), Math.round(current.player.satiety), Math.round(current.player.water)]);
+    checkShelterHealing();
+    checkShelterRest();
+    checkUpgrades();
+    const after = JSON.stringify([current.player.traumas.length, current.shelter.upgrades.length,
+      Math.round(current.player.hp), Math.round(current.player.satiety), Math.round(current.player.water)]);
+    if (after !== before) renderGame();
+  }, 30000);
   app.replaceChildren();
   navBar();
   app.append(gameHeader('Укриття', ['ЧАС СТОЇТЬ']));

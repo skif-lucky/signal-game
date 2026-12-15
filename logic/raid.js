@@ -174,6 +174,7 @@ export function startRaid(state, locations, locationId, ctx = {}) {
   if (!isUnlocked(state, location)) return fail(`Локація закрита: ${lockReason(state, location)}`);
 
   const next = stopShelterHealing(state); // незагоєна кровотеча знову кровить
+  delete next.shelter.restedAt; // відпочинок в укритті (УКР-08) — лише поки ви там
   next.raid = {
     location: location.id,
     cell: [...location.entry],
