@@ -9,7 +9,7 @@
 //    (це перевіряє тест), інакше гравці не отримають нову версію;
 // 2) кожен новий файл гри треба додати в FILES (це теж перевіряє тест).
 
-const CACHE_VERSION = '0.0.38';
+const CACHE_VERSION = '0.0.39';
 const CACHE_NAME = `signal-rpg-${CACHE_VERSION}`;
 
 const FILES = [
@@ -70,7 +70,16 @@ const FILES = [
   './content/shelter_levels.csv',
   './content/grenades.csv',
   './content/start_kit.csv',
+  './content/notes.csv',
+  './logic/notes.js',
+  './ui/parts.js',
   './logic/time.js',
+  './fonts/plex-sans-cyrillic.woff2',
+  './fonts/plex-sans-latin.woff2',
+  './fonts/plex-mono-500-cyrillic.woff2',
+  './fonts/plex-mono-500-latin.woff2',
+  './fonts/caveat-cyrillic.woff2',
+  './fonts/caveat-latin.woff2',
 ];
 
 // Встановлення: зберегти всі файли в новий кеш.

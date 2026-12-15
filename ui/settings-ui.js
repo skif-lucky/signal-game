@@ -39,7 +39,7 @@ export function renderSettings(app, ctx) {
   view.append(el('p', 'small', 'Розмір тексту'));
   const sizes = el('div', 'row');
   for (const [id, name] of Object.entries(TEXT_SIZES)) {
-    sizes.append(button(name, () => change({ textSize: id }), settings.textSize === id ? 'btn' : 'btn btn-ghost'));
+    sizes.append(button(name, () => change({ textSize: id }), settings.textSize === id ? 'btn chosen' : 'btn btn-ghost'));
   }
   view.append(sizes);
   app.append(view);

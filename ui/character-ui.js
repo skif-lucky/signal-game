@@ -33,7 +33,6 @@ export function renderCharacter(app, { state, content }) {
 
   // Рівень і досвід.
   const head = el('div', 'card slot');
-  head.append(el('p', 'label', 'ПЕРСОНАЖ'));
   head.append(el('p', 'big', `Рівень ${c.level} з ${c.maxLevel}`));
   pair(head, 'Досвід', c.xp);
   if (state.raid) pair(head, 'Досвід цієї вилазки', fmt(c.raidXp), '(зарахується в укритті)');

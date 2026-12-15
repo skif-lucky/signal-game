@@ -12,6 +12,7 @@ import { MODULE_SCHEMA, LEVEL_SCHEMA, buildShelter } from '../logic/shelter.js';
 import { WEAPON_SCHEMA, AMMO_SCHEMA, ARMOR_SCHEMA, byId, checkCombatContent } from '../logic/damage.js';
 import { checkEnemyCombat, GRENADE_SCHEMA, buildGrenades } from '../logic/combat.js';
 import { START_KIT_SCHEMA, checkStartKit } from '../logic/start-kit.js';
+import { NOTE_SCHEMA } from '../logic/notes.js';
 
 async function fetchText(path) {
   const response = await fetch(path);
@@ -21,7 +22,7 @@ async function fetchText(path) {
 
 // Повертає { catalog, loot, locations, effects, enemies, shelter, combat }.
 export async function loadContent() {
-  const [itemsCsv, lootCsv, locationsJson, effectsCsv, enemiesCsv, modulesCsv, levelsCsv, weaponsCsv, ammoCsv, armorCsv, grenadesCsv, kitCsv] = await Promise.all([
+  const [itemsCsv, lootCsv, locationsJson, effectsCsv, enemiesCsv, modulesCsv, levelsCsv, weaponsCsv, ammoCsv, armorCsv, grenadesCsv, kitCsv, notesCsv] = await Promise.all([
     fetchText('content/items.csv'),
     fetchText('content/loot_weights.csv'),
     fetchText('content/locations.json'),
@@ -34,6 +35,7 @@ export async function loadContent() {
     fetchText('content/armor.csv'),
     fetchText('content/grenades.csv'),
     fetchText('content/start_kit.csv'),
+    fetchText('content/notes.csv'),
   ]);
   const catalog = buildCatalog(loadCsvTable(itemsCsv, ITEM_SCHEMA, 'items.csv'));
   const lootRows = loadCsvTable(lootCsv, LOOT_WEIGHTS_SCHEMA, 'loot_weights.csv');
@@ -59,5 +61,6 @@ export async function loadContent() {
   const combat = { weapons: byId(weaponRows), ammo: byId(ammoRows), armor: byId(armorRows), grenades };
   checkEnemyCombat(enemies, combat.weapons, combat.ammo);
   const startKit = checkStartKit(loadCsvTable(kitCsv, START_KIT_SCHEMA, 'start_kit.csv'), catalog);
-  return { catalog, loot, locations, effects, enemies, shelter, combat, startKit };
+  const notes = loadCsvTable(notesCsv, NOTE_SCHEMA, 'notes.csv'); // рукописні примітки (ІНТ-03)
+  return { catalog, loot, locations, effects, enemies, shelter, combat, startKit, notes };
 }

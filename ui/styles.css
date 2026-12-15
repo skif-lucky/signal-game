@@ -1,13 +1,57 @@
-/* Кольори з макета інтерфейсу (SPEC, ІНТ-03). */
+/* Оформлення за макетом (SPEC ІНТ-03, макет https://claude.ai/artifact/ST4325WUfmuQiumrWwfDDg).
+   Темний мінімалізм + польовий блокнот. Кольори — змінні нижче. */
+
+/* ---------- Шрифти (лежать у грі, працюють без інтернету; ліцензія OFL у fonts/) ---------- */
+@font-face {
+  font-family: 'IBM Plex Sans'; font-style: normal; font-weight: 400 700; font-display: swap;
+  src: url('../fonts/plex-sans-cyrillic.woff2') format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+@font-face {
+  font-family: 'IBM Plex Sans'; font-style: normal; font-weight: 400 700; font-display: swap;
+  src: url('../fonts/plex-sans-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'IBM Plex Mono'; font-style: normal; font-weight: 500; font-display: swap;
+  src: url('../fonts/plex-mono-500-cyrillic.woff2') format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+@font-face {
+  font-family: 'IBM Plex Mono'; font-style: normal; font-weight: 500; font-display: swap;
+  src: url('../fonts/plex-mono-500-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Caveat'; font-style: normal; font-weight: 600; font-display: swap;
+  src: url('../fonts/caveat-cyrillic.woff2') format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+@font-face {
+  font-family: 'Caveat'; font-style: normal; font-weight: 600; font-display: swap;
+  src: url('../fonts/caveat-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/* ---------- Кольори з макета ---------- */
 :root {
-  --bg: #1E1F1D;
-  --surface: #2A2B28;
-  --line: #3A3B37;
-  --text: #E6E1D8;
+  --bg: #1E1F1D;        /* фон — графіт */
+  --surface: #2A2B28;   /* картки */
+  --surface-2: #34352F; /* відвідані клітинки, підняті елементи */
+  --line: #3A3B37;      /* лінії, порожні смужки */
+  --line-2: #4A4B46;    /* рамки другорядних кнопок */
+  --text: #E6E1D8;      /* текст — теплий сірий */
   --muted: #A39E94;
-  --accent: #D9733B;
+  --faint: #8E897F;
+  --hand: #CFC6B4;      /* рукописні примітки */
+  --accent: #D9733B;    /* акцент — іржа */
+  --accent-bg: #3A2A20; /* фон вибраної кнопки */
   --danger: #D9625B;
+  --danger-bg: #3A2624;
+  --food: #C9A25B;
+  --water: #6FA3C7;
   --rad: #B8D432;
+  --mono: 'IBM Plex Mono', ui-monospace, monospace;
 }
 
 * { box-sizing: border-box; }
@@ -24,191 +68,268 @@ main {
   max-width: 480px;
   min-height: 100vh;
   margin: 0 auto;
-  padding: 48px 20px;
+  padding: 48px 18px;
   display: flex;
   flex-direction: column;
   gap: 16px;
 }
 
+/* Заставка (лише на екрані вибору гри) */
+.hero h1 { margin: 6px 0; font-size: 40px; letter-spacing: 3px; text-transform: uppercase; }
+.hero p { color: var(--text); }
+body.in-game .hero { display: none; }
+body.in-game main { padding-top: 14px; }
+
 .label {
-  font-family: 'IBM Plex Mono', ui-monospace, monospace;
-  font-size: 12px;
+  font-family: var(--mono);
+  font-size: 11px;
   letter-spacing: 2px;
   color: var(--muted);
-}
-
-h1 {
-  margin: 0;
-  font-size: 40px;
-  letter-spacing: 3px;
   text-transform: uppercase;
 }
 
-p {
-  margin: 0;
-  font-size: 16px;
-  line-height: 1.5;
+p { margin: 0; font-size: 15px; line-height: 1.5; }
+.mono { font-family: var(--mono); }
+
+/* ---------- Шапка екрана ---------- */
+.screen-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; padding-right: 54px; }
+.screen-head-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.screen-title { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; line-height: 1.25; }
+.screen-sub { font-family: var(--mono); font-size: 11px; color: var(--muted); letter-spacing: 0.5px; line-height: 1.4; }
+.badge {
+  flex: none; font-family: var(--mono); font-size: 11px; border-radius: 4px; padding: 3px 7px;
+  color: var(--danger); border: 1px solid var(--danger);
+}
+.badge.medium { color: var(--food); border-color: var(--food); }
+.badge.safe { color: var(--muted); border-color: var(--line-2); }
+.head-hp { flex: none; font-family: var(--mono); font-size: 13px; }
+
+/* Підпис розділу */
+.section {
+  display: flex; justify-content: space-between; gap: 8px; margin-top: 4px;
+  font-family: var(--mono); font-size: 11px; letter-spacing: 2px; color: var(--muted); text-transform: uppercase;
 }
 
-.card {
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  padding: 14px 16px;
-}
+/* ---------- Картки ---------- */
+.card { background: var(--surface); border-radius: 6px; padding: 12px 14px; }
+.card.accent-border { border: 1px solid var(--accent); }
+.card.danger-border { border: 1px solid var(--danger); }
 
-.accent { color: var(--accent); }
-
-/* Екран вибору гри й тимчасовий екран гри (B06). */
 #app { display: flex; flex-direction: column; gap: 12px; }
 .slot { display: flex; flex-direction: column; gap: 8px; }
 .row { display: flex; gap: 8px; flex-wrap: wrap; }
+.row.wrap { flex-wrap: wrap; }
+.between { justify-content: space-between; align-items: center; flex-wrap: nowrap; }
 .muted { color: var(--muted); }
 .small { font-size: 13px; }
-.big { font-size: 22px; font-weight: 600; }
+.big { font-size: 20px; font-weight: 600; }
 .danger { color: var(--danger); }
-.notice {
-  border-left: 3px solid var(--accent);
-  padding: 6px 10px;
-  background: var(--surface);
-}
-.btn {
-  min-height: 44px; /* зручно натискати пальцем */
-  padding: 10px 16px;
-  border: 1px solid var(--accent);
-  border-radius: 6px;
-  background: var(--accent);
-  color: #1E1F1D;
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
-}
-.btn-ghost { background: transparent; color: var(--text); border-color: var(--line); }
-.btn-danger { background: transparent; color: var(--danger); border-color: var(--danger); }
+.accent { color: var(--accent); }
+.notice { border-left: 3px solid var(--accent); padding: 8px 12px; background: var(--surface); border-radius: 0 6px 6px 0; }
 
-/* Експорт та імпорт (B10). */
+/* Рукописна примітка (ІНТ-03) */
+.hand { font-family: 'Caveat', cursive; font-weight: 600; font-size: 21px; line-height: 1.15; color: var(--hand); }
+
+/* Місце під ілюстрацію (ІНТ-01) */
+.picture-slot {
+  height: 120px; border-radius: 6px; background: var(--surface); border: 1px dashed var(--line-2);
+  display: flex; align-items: center; justify-content: center;
+  font-family: var(--mono); font-size: 12px; letter-spacing: 2px; color: var(--faint); text-align: center; padding: 8px;
+}
+
+/* ---------- Кнопки ---------- */
+.btn {
+  min-height: 44px; padding: 10px 16px; border: 1px solid var(--accent); border-radius: 6px;
+  background: var(--accent); color: #1E1F1D; font: inherit; font-size: 15px; font-weight: 700; cursor: pointer;
+}
+.btn-ghost { background: transparent; color: var(--text); border-color: var(--line-2); font-weight: 400; }
+.btn-danger { background: transparent; color: var(--danger); border-color: var(--danger); font-weight: 400; }
+.btn:disabled { opacity: 0.4; cursor: default; }
+/* Вибрана кнопка (напрямок, ціль, режим) */
+.btn.chosen { background: var(--accent-bg); color: var(--accent); border: 2px solid var(--accent); font-weight: 700; }
+.btn.wide { width: 100%; }
+.btn.primary-big { width: 100%; min-height: 52px; text-transform: uppercase; letter-spacing: 1px; }
+/* Кнопка дії: назва ліворуч, час праворуч */
+.btn-action {
+  width: 100%; min-height: 44px; display: flex; justify-content: space-between; align-items: center; gap: 8px;
+  padding: 0 14px; text-align: left;
+}
+.btn-action .time { font-family: var(--mono); font-size: 12px; font-weight: 400; opacity: 0.85; white-space: nowrap; }
+.btn-ghost.btn-action .time { color: var(--muted); }
+.actions { display: flex; flex-direction: column; gap: 6px; }
+.row.two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.row.three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.row.four { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.row.three .btn, .row.four .btn { padding-left: 4px; padding-right: 4px; }
+
+/* ---------- Показники ---------- */
+.meters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 14px; }
+.meter { display: flex; flex-direction: column; gap: 4px; }
+.meter-top { display: flex; justify-content: space-between; font-size: 12px; }
+.meter-track { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; }
+.meter-fill { height: 100%; border-radius: 3px; background: var(--text); }
+.meter-fill.hp { background: var(--danger); }
+.meter-fill.food { background: var(--food); }
+.meter-fill.water { background: var(--water); }
+.meter-fill.rad { background: var(--rad); }
+.meter-fill.accent { background: var(--accent); }
+.meter-fill.low { background: var(--danger); }
+.stats-compact { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; font-family: var(--mono); font-size: 11px; }
+.v-hp { color: var(--danger); } .v-food { color: var(--food); } .v-water { color: var(--water); } .v-rad { color: var(--rad); }
+.conditions { font-size: 13px; color: var(--danger); }
+
+/* ---------- Експорт та імпорт ---------- */
 textarea.code {
-  width: 100%;
-  font-family: 'IBM Plex Mono', ui-monospace, monospace;
+  width: 100%; font-family: var(--mono);
   font-size: 16px; /* менше 16 px — iPhone сам збільшує сторінку при введенні */
-  background: var(--bg);
-  color: var(--text);
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  padding: 8px;
-  word-break: break-all;
+  background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 8px; word-break: break-all;
 }
 input[type='file'] { color: var(--muted); font: inherit; font-size: 14px; }
 
-/* Укриття й вилазка (B13). */
-.between { justify-content: space-between; align-items: center; flex-wrap: nowrap; }
-.btn:disabled { opacity: 0.4; cursor: default; }
+/* ---------- Карта вилазки (сітка) ---------- */
 .grid { display: grid; gap: 4px; }
 .cell {
-  aspect-ratio: 1;
-  min-height: 36px;
-  border: 1px solid var(--line);
-  border-radius: 4px;
-  background: var(--surface);
-  color: var(--text);
-  font-size: 18px;
-  padding: 0;
+  height: 38px; min-width: 0; border-radius: 4px; padding: 0;
+  background: var(--surface); border: 1px solid var(--line); color: var(--muted);
+  font-family: var(--mono); font-size: 13px;
 }
-.cell.fog { background: #151614; border-color: #232421; }
-.cell.reach { border-color: var(--accent); cursor: pointer; }
-.cell.here { background: var(--accent); color: #1E1F1D; }
-.cell.zone-medium { color: var(--accent); }
-.cell.zone-danger { color: var(--danger); }
+.cell.fog { background: #151614; border-color: #222320; }
+.cell.zone-safe, .cell.zone-medium { background: var(--surface-2); border-color: var(--line-2); color: var(--text); }
+.cell.zone-medium { color: var(--food); }
+.cell.zone-danger { background: var(--danger-bg); border-color: var(--danger); color: var(--danger); }
+.cell.exit { border-style: dashed; border-color: var(--faint); color: var(--text); }
+.cell.reach { border-color: var(--accent); border-style: dotted; cursor: pointer; }
+.cell.here { border: 2px solid var(--accent); color: var(--accent); background: var(--surface-2); }
+.cell.death-mark { color: var(--danger); font-weight: 700; }
 .cell:disabled { cursor: default; }
+.legend { display: flex; gap: 6px 12px; flex-wrap: wrap; font-size: 11px; color: var(--muted); }
 
-/* Модулі укриття: розгортаються торканням */
-details.module { padding: 6px 0; border-top: 1px solid rgba(255, 255, 255, 0.06); }
-details.module summary { cursor: pointer; padding: 4px 0; }
-details.module .btn, details.module button { margin-top: 8px; }
+/* ---------- Укриття: модулі ---------- */
+details.module { background: var(--surface); border-radius: 6px; padding: 10px 12px; }
+details.module.running { border: 1px solid var(--accent); }
+details.module summary { list-style: none; cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+details.module summary::-webkit-details-marker { display: none; }
+.module-name { font-size: 15px; font-weight: 600; }
+.module-sub { font-size: 12px; color: var(--muted); }
+.module-level { font-family: var(--mono); font-size: 12px; color: var(--muted); white-space: nowrap; }
+.module-timer { font-family: var(--mono); font-size: 13px; color: var(--accent); white-space: nowrap; }
+details.module .meter-track { height: 4px; margin-top: 6px; }
+.module-body { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+.module-body .btn { margin-top: 6px; }
 
-/* Бій */
-.fight-log { margin-bottom: 8px; padding-left: 8px; border-left: 2px solid rgba(255, 255, 255, 0.15); }
-.btn.target { display: block; width: 100%; text-align: left; margin-bottom: 6px; }
-.row.three { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-.row.three .btn { padding-left: 4px; padding-right: 4px; font-size: 0.9em; }
-.hint { margin: -2px 0 8px 4px; }
-.cell.death-mark { color: #e05a4f; font-weight: 700; }
-.btn.btn-go { display: block; width: 100%; margin-top: 8px; font-size: 1.05em; }
+/* ---------- Бій ---------- */
+.foe { display: flex; flex-direction: column; gap: 6px; width: 100%; text-align: left; font: inherit; color: var(--text);
+  background: var(--surface); border: 1px solid transparent; border-radius: 6px; padding: 10px 12px; cursor: pointer; }
+.foe.target { border-color: var(--accent); }
+.foe-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.foe-name { font-size: 15px; font-weight: 600; }
+.foe-name .tag { font-size: 12px; font-weight: 400; color: var(--accent); }
+.foe-info { font-family: var(--mono); font-size: 12px; color: var(--muted); white-space: nowrap; }
+.hint-box { background: #262722; border-radius: 6px; padding: 10px 14px; display: flex; flex-direction: column; gap: 4px; }
+.hint-text { font-size: 15px; font-style: italic; line-height: 1.45; }
+.fight-log { display: flex; flex-direction: column; gap: 2px; padding-left: 10px; border-left: 2px solid var(--line-2); }
+.row.three .btn.dir { min-height: 52px; }
+.weapon-card { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.weapon-name { font-size: 15px; font-weight: 600; }
+.weapon-sub { font-family: var(--mono); font-size: 12px; color: var(--muted); }
+.quick { display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 12px; min-height: 48px; line-height: 1.2; }
+.quick .qty { font-family: var(--mono); font-size: 11px; color: var(--muted); }
+.btn.chosen .qty { color: var(--accent); }
+.choice-text { font-size: 13px; color: var(--muted); }
+.btn.btn-go { width: 100%; min-height: 56px; font-size: 17px; text-transform: uppercase; letter-spacing: 2px; }
 .btn.btn-go:disabled { opacity: 0.45; }
 
-/* Нижня панель (ІНТ-04) */
-body { padding-bottom: 72px; }
+/* ---------- Нижня панель (ІНТ-04) ---------- */
+body { padding-bottom: 84px; }
 .tabbar {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 10;
   transform: translateZ(0); /* окремий шар — iPhone не «відриває» панель при прокрутці */
-  display: flex; gap: 4px; padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
-  background: var(--surface); border-top: 1px solid var(--line);
+  display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr);
+  padding: 6px 4px calc(10px + env(safe-area-inset-bottom));
+  background: var(--bg); border-top: 1px solid var(--line);
 }
 .tab {
-  flex: 1; padding: 10px 4px; border: 0; border-radius: 6px;
-  background: transparent; color: var(--muted); font: inherit; font-size: 14px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 48px;
+  border: 0; background: transparent; color: var(--muted); font: inherit; font-size: 11px; cursor: pointer; padding: 0 2px;
 }
-.tab.active { color: var(--accent); background: var(--bg); }
+.tab.active { color: var(--accent); }
 
-/* Інвентар */
-.inv-row { display: flex; justify-content: space-between; gap: 8px; padding: 9px 6px; border-top: 1px solid var(--line); }
+/* Шестерня налаштувань: на рівні шапки, праворуч; закріплена (не прокручується) */
+.gear {
+  position: fixed; top: 14px; right: max(18px, calc((100% - 480px) / 2 + 18px)); z-index: 11;
+  transform: translateZ(0);
+  width: 44px; height: 44px; display: flex; align-items: center; justify-content: center;
+  border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--text); cursor: pointer;
+}
+.gear.active { color: var(--accent); border-color: var(--accent); }
+
+/* Великий текст: збільшується лише вміст, панель і шестерня — звичайні */
+body.text-large main { zoom: 1.15; }
+
+/* ---------- Інвентар ---------- */
+.tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.tiles.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.tile {
+  background: var(--surface); border-radius: 6px; padding: 8px; min-height: 56px; border: 1px solid transparent;
+  display: flex; flex-direction: column; justify-content: space-between; gap: 4px; text-align: left;
+  font: inherit; color: var(--text); cursor: pointer;
+}
+.tile.empty { background: transparent; border: 1px dashed var(--line-2); color: var(--faint); cursor: default; }
+.tile.fixed { cursor: default; }
+.tile.selected { border-color: var(--accent); }
+.tile-slot { font-family: var(--mono); font-size: 10px; letter-spacing: 1px; color: var(--muted); text-transform: uppercase; }
+.tile-name { font-size: 13px; font-weight: 600; line-height: 1.2; overflow-wrap: anywhere; }
+.tile-note { font-family: var(--mono); font-size: 11px; color: var(--muted); }
+.tiles.four .tile { align-items: center; justify-content: center; text-align: center; min-height: 48px; }
+.inv-list { display: flex; flex-direction: column; }
+.inv-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 40px; padding: 6px 4px; border-bottom: 1px solid #2F302C; font-size: 14px; }
+.inv-row .note { font-family: var(--mono); font-size: 12px; color: var(--muted); white-space: nowrap; }
 .inv-row.tap { cursor: pointer; }
-.inv-row.selected { background: var(--bg); border-left: 3px solid var(--accent); }
-.inv-actions { padding: 8px 6px 12px; display: flex; flex-direction: column; gap: 8px; background: var(--bg); }
-.row.wrap { flex-wrap: wrap; }
+.inv-row.selected { background: var(--surface); border-left: 3px solid var(--accent); padding-left: 8px; }
+.inv-actions { padding: 10px; margin: 4px 0 8px; display: flex; flex-direction: column; gap: 8px; background: var(--surface); border-radius: 6px; }
+.container-card { border: 1px solid var(--accent); border-radius: 6px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
+.container-card > .section { color: var(--accent); margin-top: 0; }
 
-/* Карта міста (B28) */
-.map-home { padding: 10px; border: 1px dashed var(--line); text-align: center; letter-spacing: 1px; }
-.map-loc { border-left: 2px dashed var(--line); margin-left: 18px; }
+/* ---------- Карта міста ---------- */
+.map-home { padding: 10px; border: 1px dashed var(--line-2); border-radius: 6px; text-align: center; letter-spacing: 1px; font-family: var(--mono); font-size: 12px; color: var(--muted); }
+.map-loc { border-left: 2px dashed var(--line-2); margin-left: 18px; }
 .map-loc.selected { border-left-color: var(--accent); }
 .map-head {
   display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%;
   background: transparent; border: none; color: var(--text); font: inherit; text-align: left;
   padding: 8px 0 8px 14px; cursor: pointer; min-height: 44px;
 }
-.map-road { color: var(--muted); font-size: 12px; }
+.map-road { color: var(--muted); font-family: var(--mono); font-size: 11px; }
 .map-name { font-size: 17px; font-weight: 600; }
 .map-loc.locked .map-name { color: var(--muted); }
 .map-details { padding: 4px 0 12px 14px; display: flex; flex-direction: column; gap: 6px; }
 
-/* Персонаж (B28) */
+/* ---------- Персонаж ---------- */
 .stat-row { display: flex; flex-direction: column; gap: 4px; }
-.bar { height: 8px; background: var(--bg); border: 1px solid var(--line); }
-.bar-fill { display: block; height: 100%; background: var(--text); }
-.bar-fill.hp { background: var(--accent); }
+.bar { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; }
+.bar-fill { display: block; height: 100%; background: var(--text); border-radius: 3px; }
+.bar-fill.hp { background: var(--danger); }
 .bar-fill.low { background: var(--danger); }
 .bar-fill.rad { background: var(--rad); }
-.stat-line { padding: 4px 0; border-top: 1px solid var(--line); }
-.group-title { margin-top: 6px; letter-spacing: 1px; text-transform: uppercase; }
+.stat-line { padding: 6px 0; border-top: 1px solid var(--line); }
+.stat-line span:last-child { font-family: var(--mono); font-size: 13px; }
+.group-title { margin-top: 6px; font-family: var(--mono); font-size: 11px; letter-spacing: 2px; text-transform: uppercase; }
 
-/* Щоденник (B28): польовий блокнот */
-.notebook { background-image: repeating-linear-gradient(transparent 0 27px, rgba(255, 255, 255, 0.04) 27px 28px); }
-.handwritten { font-style: italic; color: var(--text); }
+/* ---------- Щоденник: польовий блокнот ---------- */
+.notebook { background-image: repeating-linear-gradient(transparent 0 27px, rgba(255, 255, 255, 0.035) 27px 28px); }
+.handwritten { font-family: 'Caveat', cursive; font-weight: 600; font-size: 22px; line-height: 1.15; color: var(--hand); }
 .stamp {
-  display: inline-block; padding: 0 6px; margin-left: 4px; border: 2px solid var(--accent); color: var(--accent);
-  font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 11px; letter-spacing: 1px; transform: rotate(-4deg);
+  display: inline-block; padding: 2px 8px; margin-left: 6px; border: 2px solid var(--accent); border-radius: 4px; color: var(--accent);
+  font-family: var(--mono); font-size: 11px; letter-spacing: 2px; transform: rotate(-8deg);
 }
-.stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-.stat-cell { display: flex; flex-direction: column; gap: 2px; padding: 8px; border: 1px solid var(--line); }
-.journal-day { font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 12px; letter-spacing: 2px; color: var(--accent); margin-top: 6px; }
-.journal-row { display: grid; grid-template-columns: 48px 1fr; gap: 8px; font-size: 15px; }
-.journal-time { font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 12px; color: var(--muted); padding-top: 2px; }
+.stats-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.stat-cell { display: flex; flex-direction: column; gap: 2px; padding: 8px; background: var(--bg); border-radius: 6px; }
+.stat-cell .big { font-family: var(--mono); }
+.journal-day { font-family: var(--mono); font-size: 11px; letter-spacing: 2px; color: var(--accent); margin-top: 6px; text-transform: uppercase; }
+.journal-row { display: grid; grid-template-columns: 46px 1fr; gap: 8px; font-size: 15px; }
+.journal-time { font-family: var(--mono); font-size: 12px; color: var(--muted); padding-top: 2px; }
 
-/* Налаштування (B28): шестерня вгорі праворуч і великий текст */
-.gear {
-  /* На рівні верхнього рядка «ПОСТАПОКАЛІПТИЧНА…» і по правому краю карток;
-     закріплена: не прокручується разом зі сторінкою. */
-  position: fixed; top: 33px; transform: translateZ(0); right: max(20px, calc((100% - 480px) / 2 + 20px));
-  z-index: 11; width: 44px; height: 44px;
-  border: 1px solid var(--line); border-radius: 50%; background: var(--surface); color: var(--muted);
-  font-size: 22px; line-height: 1; cursor: pointer;
-}
-.gear.active { color: var(--accent); border-color: var(--accent); }
-body.text-large main { zoom: 1.15; }
-body.text-large .gear { top: 34px; }
-main > .label:first-child { padding-right: 52px; } /* текст не заходить під шестерню */ /* лише вміст: панель і шестерня поза main */
-.tab { font-size: 13px; padding-left: 2px; padding-right: 2px; }
-
-/* Без масштабування сторінки (рішення автора): подвійний тап не збільшує,
+/* Без масштабування сторінки (рішення автора, ІНТ-04г): подвійний тап не збільшує,
    iPhone не збільшує текст сам. Розмір тексту — у ⚙ Налаштуваннях. */
 html { touch-action: manipulation; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+.screen-head.no-gear { padding-right: 0; }

@@ -15,12 +15,15 @@ import { useItem } from '../logic/use-item.js';
 import { BELT_SLOTS } from '../logic/state.js';
 import { meleeId } from '../logic/combat.js';
 import { dropHere } from '../logic/search.js';
+import { pickNote } from '../logic/notes.js';
+import {
+  screenHeader, timeLine, section, bar, statusCompact, handNote,
+} from './parts.js';
 
 const SLOT_NAMES = {
   weapon1: 'Зброя 1', weapon2: 'Зброя 2', melee: 'Холодна', armor: 'Броня', helmet: 'Шолом',
   backpack: 'Рюкзак', headphones: 'Навушники', radiation: 'Рад. захист',
 };
-const PLACE_TITLES = { backpack: 'РЮКЗАК', container: 'ЗАХИЩЕНИЙ КОНТЕЙНЕР', stash: 'СКЛАД' };
 
 // Що зараз обрано: { place, index }, скільки перекладати, чи питаємо «точно викинути?».
 let selected = null;
@@ -37,58 +40,114 @@ export function renderInventory(app, ctx) {
   const inv = state.inventory;
   const inShelter = !state.raid;
 
-  // Вага й слоти (ІНВ-04, 05).
-  const head = el('div', 'card');
+  // Шапка й вага (ІНВ-04, 05).
   const weight = carriedWeight(state, catalog);
   const max = maxCarryWeight(state);
-  head.append(el('p', 'label', 'ІНВЕНТАР'));
-  head.append(el('p', weight > max ? 'danger' : null,
-    `Вага: ${kg(weight)} / ${kg(max)} кг${weight > max ? ` — перевантаження (межа ${kg(overloadLimit(state))} кг)` : ''}`));
+  const over = weight > max;
+  app.append(screenHeader('Інвентар', timeLine(state)));
+  app.append(statusCompact(state));
+  app.append(bar('Вага', weight, max, over ? 'low' : 'accent', `${kg(weight)} / ${kg(max)} кг`));
+  if (over) app.append(el('p', 'danger small', `Перевантаження: межа ${kg(overloadLimit(state))} кг. Ви повільніші й швидше голоднієте.`));
   if (inShelter && inv.backpack.length > 0) {
-    head.append(button('Усе з рюкзака на склад', () => act(ctx, (s) => backpackToStash(s, catalog)), 'btn btn-ghost'));
+    app.append(button('Усе з рюкзака на склад', () => act(ctx, (s) => backpackToStash(s, catalog)), 'btn btn-ghost'));
   }
-  app.append(head);
 
-  // Спорядження.
-  const eq = el('div', 'card slot');
-  eq.append(el('p', 'label', 'СПОРЯДЖЕННЯ'));
+  // Спорядження — плитки 3 в ряд.
+  app.append(section('СПОРЯДЖЕННЯ'));
+  const eq = el('div', 'tiles');
+  let eqSelected = null;
   for (const slot of Object.keys(SLOT_NAMES)) {
     if (slot === 'melee') {
-      eq.append(row(`${SLOT_NAMES.melee}: ${catalog[meleeId(state)].name}`, null, 'завжди з вами'));
+      eq.append(tile(SLOT_NAMES.melee, catalog[meleeId(state)].name, 'завжди з вами'));
       continue;
     }
     const item = inv.equipment[slot];
     const where = { place: 'equipment', index: slot };
-    eq.append(itemRow(ctx, item, where, `${SLOT_NAMES[slot]}: `));
+    if (same(selected, where) && item) eqSelected = { item, where };
+    eq.append(itemTile(ctx, item, where, SLOT_NAMES[slot]));
   }
   app.append(eq);
+  if (eqSelected) app.append(actions(ctx, eqSelected.item, eqSelected.where));
 
   // Пояс — 4 швидкі слоти.
-  const belt = el('div', 'card slot');
-  belt.append(el('p', 'label', `ПОЯС · ${inv.belt.filter(Boolean).length}/${BELT_SLOTS}`));
-  inv.belt.forEach((item, index) => belt.append(itemRow(ctx, item, { place: 'belt', index }, `${index + 1}. `)));
+  app.append(section('ПОЯС', `${inv.belt.filter(Boolean).length}/${BELT_SLOTS}`));
+  const belt = el('div', 'tiles four');
+  let beltSelected = null;
+  inv.belt.forEach((item, index) => {
+    const where = { place: 'belt', index };
+    if (same(selected, where) && item) beltSelected = { item, where };
+    belt.append(itemTile(ctx, item, where, null));
+  });
   app.append(belt);
+  if (beltSelected) app.append(actions(ctx, beltSelected.item, beltSelected.where));
 
-  // Рюкзак, контейнер, склад.
-  const lists = [
-    ['backpack', `${inv.backpack.length}/${backpackSlotCount(state, catalog)} слотів`],
-    ['container', `${inv.container.length}/${containerLimits(state).slots} слотів · ${kg(containerWeight(state, catalog))}/${kg(containerLimits(state).kg)} кг · не втрачається`],
-  ];
-  if (inShelter) lists.push(['stash', `${inv.stash.length}/${stashSlotCount(state)} слотів`]);
-  for (const [place, info] of lists) {
-    const box = el('div', 'card slot');
-    box.append(el('p', 'label', `${PLACE_TITLES[place]} · ${info}`));
-    if (inv[place].length === 0) box.append(el('p', 'muted small', 'Порожньо'));
-    inv[place].forEach((item, index) => box.append(itemRow(ctx, item, { place, index })));
-    app.append(box);
+  // Рюкзак — список.
+  app.append(section('РЮКЗАК', `${inv.backpack.length}/${backpackSlotCount(state, catalog)} СЛОТІВ`));
+  app.append(list(ctx, 'backpack'));
+
+  // Захищений контейнер — не втрачається при смерті (ІНВ-07).
+  const box = el('div', 'container-card');
+  box.append(section('ЗАХИЩЕНИЙ КОНТЕЙНЕР',
+    `${inv.container.length}/${containerLimits(state).slots} · ${kg(containerWeight(state, catalog))}/${kg(containerLimits(state).kg)} КГ`));
+  box.append(list(ctx, 'container'));
+  const note = pickNote(content.notes ?? [], 'container', state.time.day);
+  if (note) box.append(handNote(note));
+  app.append(box);
+
+  if (inShelter) {
+    app.append(section('СКЛАД', `${inv.stash.length}/${stashSlotCount(state)} СЛОТІВ`));
+    app.append(list(ctx, 'stash'));
+  } else {
+    app.append(el('p', 'muted small', 'Склад доступний лише в укритті.'));
   }
-  if (!inShelter) app.append(el('p', 'muted small', 'Склад доступний лише в укритті.'));
+}
+
+// Перелік предметів одного місця (рюкзак, контейнер, склад).
+function list(ctx, place) {
+  const box = el('div', 'inv-list');
+  const items = ctx.state.inventory[place];
+  if (items.length === 0) box.append(el('p', 'muted small', 'Порожньо'));
+  items.forEach((item, index) => box.append(itemRow(ctx, item, { place, index })));
+  return box;
+}
+
+// Плитка без дій (холодна зброя).
+function tile(slotName, name, note) {
+  const t = el('div', 'tile fixed');
+  if (slotName) t.append(el('span', 'tile-slot', slotName));
+  t.append(el('span', 'tile-name', name));
+  if (note) t.append(el('span', 'tile-note', note));
+  return t;
+}
+
+// Плитка спорядження або поясу; торкання — вибрати (дії — під плитками).
+function itemTile(ctx, item, where, slotName) {
+  if (!item) {
+    const t = el('div', 'tile empty');
+    if (slotName) t.append(el('span', 'tile-slot', slotName));
+    t.append(el('span', 'tile-note', 'порожньо'));
+    return t;
+  }
+  const d = ctx.content.catalog[item.id];
+  const isSel = same(selected, where);
+  const t = button('', () => {
+    selected = isSel ? null : where;
+    qtyMode = 'all';
+    confirmDrop = false;
+    ctx.rerender();
+  }, isSel ? 'tile selected' : 'tile');
+  if (slotName) t.append(el('span', 'tile-slot', slotName));
+  t.append(el('span', 'tile-name', d.name));
+  const cond = item.condition !== undefined ? `${item.condition}/${item.maxCondition}` : '';
+  const note = item.qty > 1 ? `×${item.qty}` : cond;
+  if (note) t.append(el('span', 'tile-note', note));
+  return t;
 }
 
 function row(text, onClick, note) {
   const r = el('div', onClick ? 'inv-row tap' : 'inv-row');
   r.append(el('span', null, text));
-  if (note) r.append(el('span', 'muted small', note));
+  if (note) r.append(el('span', 'note', note));
   if (onClick) {
     r.setAttribute('role', 'button');
     r.tabIndex = 0;
@@ -142,7 +201,7 @@ function actions(ctx, item, from) {
   if (item.qty > 1) {
     const q = el('div', 'row three');
     for (const [mode, label] of [['all', `усе (${item.qty})`], ['half', 'половину'], ['one', '1 шт.']]) {
-      q.append(button(label, () => { qtyMode = mode; ctx.rerender(); }, qtyMode === mode ? 'btn' : 'btn btn-ghost'));
+      q.append(button(label, () => { qtyMode = mode; ctx.rerender(); }, qtyMode === mode ? 'btn chosen' : 'btn btn-ghost'));
     }
     panel.append(q);
   }

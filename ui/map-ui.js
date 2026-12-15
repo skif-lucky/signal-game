@@ -23,7 +23,6 @@ export function renderCityMap(app, ctx) {
   const list = cityMap(state, content.locations, content.enemies);
 
   const card = el('div', 'card slot');
-  card.append(el('p', 'label', 'КАРТА МІСТА'));
   card.append(el('p', 'muted small', 'Торкніться локації, щоб побачити подробиці. Дорога забирає ігровий час.'));
   card.append(el('div', 'map-home', '⌂ Укриття'));
 
