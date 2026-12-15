@@ -99,3 +99,24 @@ textarea.code {
   word-break: break-all;
 }
 input[type='file'] { color: var(--muted); font: inherit; font-size: 14px; }
+
+/* Укриття й вилазка (B13). */
+.between { justify-content: space-between; align-items: center; flex-wrap: nowrap; }
+.btn:disabled { opacity: 0.4; cursor: default; }
+.grid { display: grid; gap: 4px; }
+.cell {
+  aspect-ratio: 1;
+  min-height: 36px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 18px;
+  padding: 0;
+}
+.cell.fog { background: #151614; border-color: #232421; }
+.cell.reach { border-color: var(--accent); cursor: pointer; }
+.cell.here { background: var(--accent); color: #1E1F1D; }
+.cell.zone-medium { color: var(--accent); }
+.cell.zone-danger { color: var(--danger); }
+.cell:disabled { cursor: default; }

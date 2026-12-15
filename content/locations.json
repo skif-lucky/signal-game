@@ -1,0 +1,63 @@
+{
+  "_про_файл": "Локації (SPEC КРТ-01…07). Клітинка — [x, y], від [0, 0] у лівому верхньому куті. На екрані показується як А1, Б2… Числа з позначкою 📝 — чернетка.",
+  "locations": [
+    {
+      "id": "suburbs",
+      "name": "Передмістя",
+      "lootType": "residential",
+      "travelMinutes": 30,
+      "unlock": { "start": true },
+      "size": [6, 6],
+      "entry": [0, 5],
+      "zones": [
+        { "id": "bus_stop", "name": "Зупинка", "cell": [0, 5], "danger": "safe", "exit": true },
+        { "id": "houses", "name": "Приватні будинки", "cell": [2, 4], "danger": "safe" },
+        { "id": "shop", "name": "Сільмаг", "cell": [3, 2], "danger": "medium" },
+        { "id": "school", "name": "Школа", "cell": [5, 1], "danger": "medium" },
+        { "id": "garages", "name": "Гаражі", "cell": [1, 1], "danger": "danger" },
+        { "id": "field_road", "name": "Польова дорога", "cell": [5, 5], "danger": "safe", "exit": true }
+      ],
+      "links": []
+    },
+    {
+      "id": "warehouses",
+      "name": "Склади",
+      "lootType": "warehouses",
+      "travelMinutes": 60,
+      "unlock": { "level": 2 },
+      "size": [8, 8],
+      "entry": [0, 7],
+      "zones": [
+        { "id": "checkpoint", "name": "КПП", "cell": [0, 7], "danger": "safe", "exit": true },
+        { "id": "ramp", "name": "Розвантажувальна рампа", "cell": [3, 6], "danger": "medium" },
+        { "id": "hangar_a", "name": "Ангар А", "cell": [2, 3], "danger": "medium" },
+        { "id": "hangar_b", "name": "Ангар Б", "cell": [6, 2], "danger": "danger" },
+        { "id": "office", "name": "Контора", "cell": [5, 5], "danger": "safe" },
+        { "id": "rail_gate", "name": "Залізничні ворота", "cell": [7, 0], "danger": "medium", "exit": true }
+      ],
+      "links": [
+        { "cell": [7, 0], "to": "hypermarket", "toCell": [0, 0], "minutes": 40 }
+      ]
+    },
+    {
+      "id": "hypermarket",
+      "name": "Гіпермаркет",
+      "lootType": "hypermarket",
+      "travelMinutes": 75,
+      "unlock": { "quest": "signal_1" },
+      "size": [7, 7],
+      "entry": [3, 6],
+      "zones": [
+        { "id": "parking", "name": "Парковка", "cell": [3, 6], "danger": "safe", "exit": true },
+        { "id": "sales_floor", "name": "Торговий зал", "cell": [3, 3], "danger": "medium" },
+        { "id": "pharmacy", "name": "Аптечний кіоск", "cell": [1, 4], "danger": "medium" },
+        { "id": "stockroom", "name": "Склад магазину", "cell": [3, 0], "danger": "danger" },
+        { "id": "office", "name": "Офіс", "cell": [6, 1], "danger": "medium" },
+        { "id": "service_yard", "name": "Службовий двір", "cell": [0, 0], "danger": "medium", "exit": true }
+      ],
+      "links": [
+        { "cell": [0, 0], "to": "warehouses", "toCell": [7, 0], "minutes": 40 }
+      ]
+    }
+  ]
+}

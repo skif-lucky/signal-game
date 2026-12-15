@@ -1,9 +1,11 @@
 // Шар інтерфейсу: бере дані з логіки й показує їх на сторінці.
 // Тут немає правил гри — лише показ і передача дій гравця в логіку.
 //
-// Зараз екранів два:
+// Екрани зараз:
 // 1) вибір гри — 3 слоти збереження, імпорт у слот (B06, B10);
-// 2) тимчасовий екран гри з тестовими діями й експортом (B06, B07, B10).
+// 2) укриття — стан персонажа, вибір локації, експорт (B10, B13);
+// 3) вилазка — сітка локації, кроки, режим, переходи, повернення (B13).
+// Повні екрани з макета (нижня панель тощо) — у завданнях інтерфейсу.
 
 import { buildInfo } from '../logic/version.js';
 import { createNewState } from '../logic/state.js';
@@ -14,8 +16,13 @@ import {
   getBeforeImport, restoreBeforeImport, getExportInfo,
 } from '../logic/saves.js';
 import { exportReminderDue } from '../logic/transfer.js';
-import { advanceMinutes, previewTime, describeTime, formatDuration, getSeason } from '../logic/time.js';
-import { applyTimeEffects, describeStatus } from '../logic/status.js';
+import { previewTime, describeTime, formatDuration } from '../logic/time.js';
+import { describeStatus } from '../logic/status.js';
+import {
+  startRaid, move, setMode, travelLink, returnHome, canReturnHome, refreshUnlocks, lockReason,
+  zoneAt, linkAt, isRevealed, isAdjacent, cellName, previewStep, DANGER_NAMES,
+} from '../logic/raid.js';
+import { loadContent } from './content-loader.js';
 import { registerServiceWorker } from './pwa.js';
 import { openStorage } from './storage.js';
 import { el, button, formatDate } from './dom.js';
@@ -31,6 +38,7 @@ const { storage, warning } = openStorage();
 let current = null;
 let message = warning; // повідомлення для гравця (помилка збереження тощо)
 let importSlot = null; // у який слот зараз відкрито імпорт
+let content = null; // довідники з папки content/ (завантажуються на старті)
 
 const nowIso = () => new Date().toISOString();
 
@@ -110,7 +118,8 @@ function confirmRestore(slot) {
 }
 
 function startNewGame(slot) {
-  const state = createNewState({ seed: newSeed(), now: nowIso() });
+  const fresh = createNewState({ seed: newSeed(), now: nowIso() });
+  const state = refreshUnlocks(fresh, content.locations).state; // стартові локації
   const r = saveToSlot(storage, slot, state, nowIso());
   if (!r.ok) {
     message = r.error;
@@ -131,7 +140,7 @@ function continueGame(slot) {
     return;
   }
   setActiveSlot(storage, slot);
-  current = loaded.state;
+  current = refreshUnlocks(loaded.state, content.locations).state;
   message = loaded.status === 'backup'
     ? 'Відкрито попередню копію збереження: остання дія могла не зберегтися.'
     : null;
@@ -147,9 +156,13 @@ function confirmDelete(slot) {
   }
 }
 
-// ---------- Екран 2: тимчасовий екран гри ----------
+// ---------- Екран 2: укриття ----------
 
 function renderGame() {
+  if (current.raid) {
+    renderRaid();
+    return;
+  }
   app.replaceChildren();
   app.append(el('p', 'label', `УКРИТТЯ · СЛОТ ${getActiveSlot(storage)}`));
   showMessage(app);
@@ -157,50 +170,161 @@ function renderGame() {
   const card = el('div', 'card');
   card.append(el('p', 'big', describeTime(current)));
   card.append(el('p', null, describeStatus(current)));
-  card.append(el('p', 'muted', `Автозбереження: ${formatDate(current.lastSavedAt)}`));
+  card.append(el('p', 'muted small', 'В укритті ігровий час стоїть.'));
   app.append(card);
 
-  // Нагадування про експорт (ЗБР-06).
+  // Вибір локації (SPEC КРТ-03, КРТ-07).
+  const map = el('div', 'card slot');
+  map.append(el('p', 'label', 'ВИЛАЗКА'));
+  for (const loc of Object.values(content.locations)) {
+    const reason = lockReason(current, loc);
+    const row = el('div', 'row between');
+    const info = el('div');
+    info.append(el('p', null, loc.name));
+    info.append(el('p', 'muted small', reason
+      ? `Закрито: ${reason}`
+      : `Дорога ${formatDuration(loc.travelMinutes)} → ${previewTime({ ...current, raid: {} }, loc.travelMinutes).clockAfter}`));
+    row.append(info);
+    const go = button('Вийти', () => doAction((s) => startRaid(s, content.locations, loc.id, ctx())));
+    go.disabled = Boolean(reason);
+    row.append(go);
+    map.append(row);
+  }
+  app.append(map);
+
+  // Нагадування про експорт (ЗБР-06) і сам експорт.
   const slot = getActiveSlot(storage);
   if (exportReminderDue(getExportInfo(storage, slot), current, nowIso())) {
     app.append(el('p', 'notice', 'Давно не робили копію гри. Збережіть її у файл або код — це 10 секунд.'));
   }
   renderExportPanel(app, { state: current, slot, storage });
-
-  app.append(el('p', 'muted small',
-    'Тимчасовий екран для перевірки збережень і часу. Справжні вилазки — у наступних ' +
-    'завданнях; тестові кнопки пропускають час навіть в укритті.'));
-  for (const minutes of [60, 6 * 60, 24 * 60]) {
-    // Ціну дії показуємо до натискання (SPEC ЧАС-01): «+6 год → 14:00».
-    // Тут — без перевірки вилазки, тому рахуємо так, ніби гравець у вилазці.
-    const preview = previewTime({ ...current, raid: {} }, minutes);
-    const label = `Тест: +${formatDuration(minutes)} → ${preview.clockAfter}`;
-    app.append(button(label, () => doAction((s) => {
-      // Час іде, ситість і вода падають (SPEC ПРС-03, ЧАС-04).
-      const effects = applyTimeEffects(s, minutes, { coldFactor: getSeason(s).coldFactor });
-      return advanceMinutes(effects.state, minutes);
-    }), 'btn btn-ghost'));
-  }
   app.append(button('До вибору гри', () => { current = null; message = null; importSlot = null; renderSlots(); }, 'btn btn-ghost'));
 }
 
-// Будь-яка значуща дія: логіка повертає новий стан, потім автозбереження (SPEC ЗБР-01).
-function doAction(action) {
-  const next = action(current);
-  const r = autosave(storage, next, nowIso());
-  if (r.ok) {
-    current = r.state;
-    message = null;
-  } else {
-    current = next; // гра триває, але попереджаємо гравця
-    message = r.error;
+// ---------- Екран 3: вилазка ----------
+
+const ZONE_ICON = { safe: '◇', medium: '◆', danger: '▲' };
+
+function renderRaid() {
+  const raid = current.raid;
+  const loc = content.locations[raid.location];
+  app.replaceChildren();
+  app.append(el('p', 'label', `ВИЛАЗКА · ${loc.name.toUpperCase()}`));
+  showMessage(app);
+
+  const card = el('div', 'card');
+  card.append(el('p', 'big', describeTime(current)));
+  card.append(el('p', null, describeStatus(current)));
+  app.append(card);
+
+  // Сітка локації: відкриті клітинки, зони, гравець. Тиснеш на сусідню — крок.
+  const [w, h] = loc.size;
+  const grid = el('div', 'grid');
+  grid.style.gridTemplateColumns = `repeat(${w}, 1fr)`;
+  const step = previewStep(current);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const cell = [x, y];
+      const here = raid.cell[0] === x && raid.cell[1] === y;
+      const open = isRevealed(raid, cell);
+      const zone = open ? zoneAt(loc, cell) : null;
+      const b = el('button', 'cell');
+      b.type = 'button';
+      if (!open) b.classList.add('fog');
+      if (here) b.classList.add('here');
+      if (zone) b.classList.add(`zone-${zone.danger}`);
+      b.textContent = here ? '●' : zone ? (zone.exit ? '⇱' : ZONE_ICON[zone.danger]) : (open && linkAt(loc, cell) ? '⇄' : '');
+      b.title = `${cellName(cell)}${zone ? ` · ${zone.name} (${DANGER_NAMES[zone.danger]})` : ''}`;
+      if (isAdjacent(raid.cell, cell)) {
+        b.classList.add('reach');
+        b.setAttribute('aria-label', `Крок на ${cellName(cell)}: ${formatDuration(step.minutes)}`);
+        b.addEventListener('click', () => doAction((s) => move(s, content.locations, cell, ctx())));
+      } else {
+        b.disabled = true;
+      }
+      grid.append(b);
+    }
   }
+  app.append(grid);
+  app.append(el('p', 'muted small',
+    `Крок на сусідню клітинку: ${formatDuration(step.minutes)} (→ ${step.clockAfter}). ` +
+    '● ви · ⇱ вихід · ◇ безпечна · ◆ середня · ▲ небезпечна зона · ⇄ перехід'));
+
+  // Де я і що тут можна зробити.
+  const zone = zoneAt(loc, raid.cell);
+  const here = el('div', 'card slot');
+  here.append(el('p', 'label', `КЛІТИНКА ${cellName(raid.cell)}`));
+  here.append(el('p', null, zone ? `${zone.name} · ${DANGER_NAMES[zone.danger]} зона` : 'Порожньо'));
+  const actions = el('div', 'row');
+  const careful = raid.mode === 'careful';
+  actions.append(button(careful ? 'Режим: обережний' : 'Режим: звичайний',
+    () => doAction((s) => setMode(s, careful ? 'normal' : 'careful')), 'btn btn-ghost'));
+  const link = linkAt(loc, raid.cell);
+  if (link) {
+    const target = content.locations[link.to];
+    actions.append(button(`Перейти: ${target.name} (${formatDuration(link.minutes)})`,
+      () => doAction((s) => travelLink(s, content.locations, ctx()))));
+  }
+  if (canReturnHome(current, content.locations)) {
+    actions.append(button(`Повернутися в укриття (${formatDuration(loc.travelMinutes)})`,
+      () => doAction((s) => returnHome(s, content.locations, ctx()))));
+  }
+  here.append(actions);
+  app.append(here);
+}
+
+// ---------- Дії ----------
+
+// Тексти подій для гравця.
+const EVENT_TEXT = {
+  night: 'Настала ніч. Видимість гірша.',
+  day: 'Світає.',
+  season: 'Змінилася пора року.',
+  hunger: 'Ви зголодніли: точність гірша.',
+  thirst: 'Хочеться пити: точність гірша.',
+  starving: 'Сильний голод: втрачаєте здоров’я.',
+  dehydrated: 'Зневоднення: втрачаєте здоров’я.',
+  death: 'Ви загинули.',
+  home: 'Ви повернулися в укриття.',
+};
+
+const ctx = () => ({ catalog: content.catalog });
+
+// Будь-яка значуща дія: логіка повертає { ok, state, events } або { ok: false, error },
+// потім — автозбереження (SPEC ЗБР-01).
+function doAction(action) {
+  const r = action(current);
+  if (!r.ok) {
+    message = r.error;
+    renderGame();
+    return;
+  }
+  const unlocked = refreshUnlocks(r.state, content.locations);
+  const texts = (r.events ?? []).map((e) => EVENT_TEXT[e]).filter(Boolean);
+  if (unlocked.opened.length > 0) {
+    texts.push(`Відкрито: ${unlocked.opened.map((id) => content.locations[id].name).join(', ')}.`);
+  }
+  const saved = autosave(storage, unlocked.state, nowIso());
+  current = saved.ok ? saved.state : unlocked.state;
+  message = saved.ok ? (texts.join(' ') || null) : saved.error;
   renderGame();
 }
 
 // ---------- Старт ----------
 
-// Завжди починаємо з вибору гри: так зрозуміло, у який слот іде збереження.
-if (app) renderSlots();
+// Спершу — дані гри, потім вибір гри. Помилки в таблицях показуємо
+// списком: так автор одразу бачить, що виправити (SPEC ТЕХ-03).
+async function start() {
+  try {
+    content = await loadContent();
+  } catch (e) {
+    app.replaceChildren(el('p', 'label', 'ПОМИЛКА В ДАНИХ ГРИ'));
+    for (const problem of e.problems ?? [e.message]) app.append(el('p', 'danger small', problem));
+    return;
+  }
+  renderSlots();
+}
+
+if (app) start();
 
 registerServiceWorker();

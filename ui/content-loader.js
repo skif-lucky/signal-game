@@ -1,0 +1,28 @@
+// Завантаження файлів контенту в браузері (SPEC ТЕХ-03).
+// Читає таблиці з папки content/, перевіряє їх логікою й повертає
+// готові довідники. Якщо в таблицях помилка — показує список проблем.
+
+import { loadCsvTable, parseJson, ContentError } from '../logic/content.js';
+import { ITEM_SCHEMA, buildCatalog } from '../logic/inventory.js';
+import { LOOT_WEIGHTS_SCHEMA, buildLootTables } from '../logic/loot.js';
+import { buildLocations } from '../logic/raid.js';
+
+async function fetchText(path) {
+  const response = await fetch(path);
+  if (!response.ok) throw new ContentError([`Не вдалося завантажити ${path} (код ${response.status})`]);
+  return response.text();
+}
+
+// Повертає { catalog, loot, locations }.
+export async function loadContent() {
+  const [itemsCsv, lootCsv, locationsJson] = await Promise.all([
+    fetchText('content/items.csv'),
+    fetchText('content/loot_weights.csv'),
+    fetchText('content/locations.json'),
+  ]);
+  const catalog = buildCatalog(loadCsvTable(itemsCsv, ITEM_SCHEMA, 'items.csv'));
+  const lootRows = loadCsvTable(lootCsv, LOOT_WEIGHTS_SCHEMA, 'loot_weights.csv');
+  const loot = buildLootTables(lootRows, catalog);
+  const locations = buildLocations(parseJson(locationsJson, 'locations.json'), lootRows.map((r) => r.locationType));
+  return { catalog, loot, locations };
+}
