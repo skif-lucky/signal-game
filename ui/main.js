@@ -14,7 +14,8 @@ import {
   getBeforeImport, restoreBeforeImport, getExportInfo,
 } from '../logic/saves.js';
 import { exportReminderDue } from '../logic/transfer.js';
-import { advanceMinutes, previewTime, describeTime, formatDuration } from '../logic/time.js';
+import { advanceMinutes, previewTime, describeTime, formatDuration, getSeason } from '../logic/time.js';
+import { applyTimeEffects, describeStatus } from '../logic/status.js';
 import { registerServiceWorker } from './pwa.js';
 import { openStorage } from './storage.js';
 import { el, button, formatDate } from './dom.js';
@@ -155,6 +156,7 @@ function renderGame() {
 
   const card = el('div', 'card');
   card.append(el('p', 'big', describeTime(current)));
+  card.append(el('p', null, describeStatus(current)));
   card.append(el('p', 'muted', `Автозбереження: ${formatDate(current.lastSavedAt)}`));
   app.append(card);
 
@@ -173,7 +175,11 @@ function renderGame() {
     // Тут — без перевірки вилазки, тому рахуємо так, ніби гравець у вилазці.
     const preview = previewTime({ ...current, raid: {} }, minutes);
     const label = `Тест: +${formatDuration(minutes)} → ${preview.clockAfter}`;
-    app.append(button(label, () => doAction((s) => advanceMinutes(s, minutes)), 'btn btn-ghost'));
+    app.append(button(label, () => doAction((s) => {
+      // Час іде, ситість і вода падають (SPEC ПРС-03, ЧАС-04).
+      const effects = applyTimeEffects(s, minutes, { coldFactor: getSeason(s).coldFactor });
+      return advanceMinutes(effects.state, minutes);
+    }), 'btn btn-ghost'));
   }
   app.append(button('До вибору гри', () => { current = null; message = null; importSlot = null; renderSlots(); }, 'btn btn-ghost'));
 }
