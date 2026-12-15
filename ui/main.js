@@ -91,6 +91,7 @@ function showMessage(container) {
 // ---------- Екран 1: вибір гри ----------
 
 function renderSlots() {
+  clearChrome();
   app.replaceChildren();
   app.append(el('p', 'label', 'ВИБІР ГРИ'));
   showMessage(app);
@@ -260,6 +261,23 @@ function renderModules() {
 }
 
 // Нижня панель (ІНТ-04). У бою й після смерті її немає.
+// Нижня панель і шестерня лежать поза <main>, прямо в <body>: так iPhone
+// тримає їх притиснутими до краю екрана під час прокрутки (масштаб
+// «великого тексту» діє лише на <main>).
+function chrome() {
+  let box = document.getElementById('chrome');
+  if (!box) {
+    box = el('div');
+    box.id = 'chrome';
+    document.body.append(box);
+  }
+  return box;
+}
+
+function clearChrome() {
+  document.getElementById('chrome')?.replaceChildren();
+}
+
 function navBar() {
   if (current.raid?.combat || isDead(current)) return;
   const bar = el('nav', 'tabbar');
@@ -281,7 +299,7 @@ function navBar() {
   tab('Інвентар', 'inventory');
   tab('Персонаж', 'character');
   tab('Щоденник', 'journal');
-  app.append(bar);
+  chrome().append(bar);
   // Налаштування — шестерня вгорі праворуч (ІНТ-04).
   const gear = button('⚙', () => {
     screen = screen === 'settings' ? 'main' : 'settings';
@@ -291,7 +309,7 @@ function navBar() {
     window.scrollTo(0, 0);
   }, screen === 'settings' ? 'gear active' : 'gear');
   gear.setAttribute('aria-label', 'Налаштування');
-  app.append(gear);
+  chrome().append(gear);
 }
 
 // Екрани «Карта» і «Персонаж»: заголовок, повідомлення, вміст, панель.
@@ -323,6 +341,7 @@ function renderInventoryScreen() {
 
 function renderGame() {
   clearInterval(healingTimer);
+  clearChrome();
   if (current.raid?.combat || isDead(current)) screen = 'main';
   if (screen === 'map' && current.raid) screen = 'main'; // карта міста — лише з укриття
   if (screen === 'inventory') {
