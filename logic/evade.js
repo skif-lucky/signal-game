@@ -14,6 +14,7 @@ import { changeStat } from './status.js';
 import { passTime } from './actions.js';
 import { startFight } from './combat.js';
 import { CAREFUL_NOTICE_FACTOR } from './raid.js';
+import { gainFor } from './stats.js';
 
 // ---------- Числа 📝 (чернетка для балансування, SPEC УНК-02а) ----------
 export const ENEMY_NOTICE_CHANCE = 0.5; // шанс, що вороги помітять гравця першими (вдень, звичайний режим)
@@ -63,6 +64,7 @@ export function hide(state, ctx) {
     return { ...f, events: ['hideFailed', ...f.events] };
   }
   next.raid.encounter = null;
+  gainFor(next, 'hidden'); // Скритність росте (ПРС-09)
   const t = passTime(next, HIDE_MINUTES, ctx);
   return { ok: true, state: t.state, events: ['hidden', ...t.events] };
 }
@@ -97,6 +99,7 @@ export function flee(state, ctx) {
   // Втеча не вбиває: щонайменше 1 ХП лишається.
   const hpLost = Math.min(hpLoss, Math.max(0, Math.floor(next.player.hp) - 1));
   next = changeStat(next, 'hp', -hpLost);
+  gainFor(next, 'fled'); // Скритність росте (ПРС-09)
   const t = passTime(next, FLEE_MINUTES, ctx);
   const names = lost.map((it) => ctx.catalog?.[it.id]?.name ?? it.id);
   const note = `Ви втекли: −${hpLost} ХП${names.length ? `, загублено: ${names.join(', ')}` : ', нічого не загубили'}.`;

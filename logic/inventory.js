@@ -17,6 +17,7 @@
 // Числа з позначкою 📝 — чернеткові.
 
 import { cloneState, BELT_SLOTS, EQUIPMENT_SLOTS } from './state.js';
+import { stat } from './stats.js';
 
 // ---------- Довідник предметів ----------
 
@@ -101,7 +102,7 @@ export const STASH_SLOTS_PER_LEVEL = 50;
 const START_CHARACTERISTIC = 5;
 
 export function strengthOf(state) {
-  return state.player.characteristics?.strength ?? START_CHARACTERISTIC;
+  return stat(state, 'strength'); // з бонусами навичок (B33)
 }
 
 export function maxCarryWeight(state) {

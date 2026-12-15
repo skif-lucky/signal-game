@@ -11,6 +11,7 @@ import { carriedWeight, maxCarryWeight, overloadLimit } from './inventory.js';
 
 // Максимальний рівень персонажа (ПРС-08а).
 import { MAX_PLAYER_LEVEL, levelProgress } from './levels.js';
+import { stat, baseStat, skillBonus, skillStepCost, enduranceFactor } from './stats.js';
 
 export { MAX_PLAYER_LEVEL };
 // Стартове значення базової характеристики (ПРС-09).
@@ -81,8 +82,14 @@ export function characterSheet(state, catalog) {
     weight: carriedWeight(state, catalog),
     maxWeight: maxCarryWeight(state),
     overloadWeight: overloadLimit(state),
-    characteristics: CHARACTERISTICS.map((c) => ({ ...c, value: p.characteristics?.[c.id] ?? START_CHARACTERISTIC })),
-    skills: SKILLS.map((s) => ({ ...s, value: p.skills?.[s.id] ?? 0 })),
+    // value — з бонусами навичок; base — вкладене гравцем; bonus — від навичок.
+    characteristics: CHARACTERISTICS.map((c) => ({ ...c, value: stat(state, c.id), base: baseStat(state, c.id), bonus: skillBonus(state, c.id) })),
+    damageTaken: round2(enduranceFactor(state)), // множник отриманої шкоди від Витривалості
+    // xp — досвід навички до наступного рівня, need — скільки треба.
+    skills: SKILLS.map((s) => {
+      const value = p.skills?.[s.id] ?? 0;
+      return { ...s, value, xp: p.skillXp?.[s.id] ?? 0, need: value >= s.max ? 0 : skillStepCost(s.id, value) };
+    }),
     points: p.statPoints ?? 0, // нерозподілені очки (з'являться в B33)
   };
 }

@@ -32,6 +32,8 @@ import { changeStat, addRadiation, isDead } from './status.js';
 import { addTrauma, hasTrauma, painkillerActive, applyItemEffect, LEG_FRACTURE_STEP } from './traumas.js';
 import { passTime, conditionFactor } from './actions.js';
 import { gainRaidXp } from './death.js';
+import { stat, gainSkill, gainFor, enduranceFactor } from './stats.js';
+import { itemSkillAction } from './use-item.js';
 
 export const DIRECTIONS = ['left', 'center', 'right'];
 export const DIRECTION_NAMES = { left: 'ліворуч', center: 'прямо', right: 'праворуч' };
@@ -357,11 +359,13 @@ export function fightTurn(state, ctx, choice) {
     log.push(`Ви берете ${ctx.catalog[slotItem(s, c.slot).id].name}.`);
   } else if (choice.action === 'item') {
     const name = ctx.catalog[s.inventory.belt[choice.slot].id].name;
+    const effect = ctx.effects[s.inventory.belt[choice.slot].id];
     const before = s.player.hp;
-    s = applyItemEffect(s, ctx.effects[s.inventory.belt[choice.slot].id]).state;
+    s = applyItemEffect(s, effect).state;
     const belt = s.inventory.belt;
     belt[choice.slot].qty -= 1;
     if (belt[choice.slot].qty === 0) belt[choice.slot] = null;
+    gainFor(s, itemSkillAction(effect)); // Медицина або Метаболізм (ПРС-09)
     const healed = Math.round(s.player.hp - before);
     log.push(`Ви використовуєте: ${name}${healed > 0 ? ` (+${healed} ХП)` : ''}.`);
   } else if (choice.action === 'grenade') {
@@ -398,6 +402,7 @@ export function fightTurn(state, ctx, choice) {
       foe.slowed = true;
       log.push(`${name} кульгає — наближатиметься повільніше.`);
     }
+    gainSkill(s, WEAPON_SKILL[attack.weapon.class], total); // бойова навичка росте від шкоди (ПРС-09)
     if (hits > 0) {
       const times = hits > 1 ? ` ×${hits}` : '';
       log.push(`Влучання${times}: ${name} −${total} ХП${foe.hp === 0 ? ' — повалено' : ''}.`);
@@ -509,6 +514,7 @@ function throwGrenade(state, ctx, choice, intents, log) {
     const raw = Math.round(g.damage * (inBlast ? 1 : g.missFactor));
     const h = hitDamage({ weapon: { id: g.id, damage: raw }, armor: f.armor ?? null });
     f.hp = Math.max(0, f.hp - h.damage);
+    gainSkill(state, 'weapon_grenade', h.damage);
     if (inBlast && f.hp > 0) f.distance += g.knockback; // відкидання збільшує дистанцію
     log.push(`${enemyName}: −${h.damage} ХП${f.hp === 0 ? ' — повалено' : inBlast && g.knockback ? `, відкинуло на ${f.distance} м` : ''}.`);
   });
@@ -627,7 +633,7 @@ export function burstSize(weapon, item) {
 // ⏳ Навички з'являться в B33; поки у всіх 0 — і формула нічого не змінює.
 export function skillLevel(state, weapon) {
   const p = state.player;
-  const accuracy = (p.characteristics?.accuracy ?? START_ACCURACY) - START_ACCURACY;
+  const accuracy = stat(state, 'accuracy') - START_ACCURACY;
   const mastery = p.skills?.[WEAPON_SKILL[weapon.class]] ?? 0; // пістолети й СМГ — одна навичка
   return round2(Math.max(0, Math.min(1, accuracy * SKILL_PER_POINT + mastery * SKILL_PER_POINT)));
 }
@@ -702,6 +708,9 @@ function enemyActs(rng, state, ctx, foe, intent, dodge, safe, vis, log) {
 function hurtPlayer(state, data, weapon, ammo) {
   const armor = armorForPart(state.inventory.equipment, data.armor, 'torso');
   const h = hitDamage({ weapon, ammo, armor });
+  // Витривалість зменшує отриману шкоду (ПРС-09), але не до нуля.
+  const damage = h.damage > 0 ? Math.max(1, Math.round(h.damage * enduranceFactor(state))) : 0;
+  h.damage = damage;
   let s = changeStat(state, 'hp', -h.damage);
   if (armor && h.armorWear) {
     s.inventory.equipment[armor.slot] = wearArmor(s.inventory.equipment[armor.slot], h.armorWear);

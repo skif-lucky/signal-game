@@ -19,6 +19,7 @@ import { passTime } from './actions.js';
 import { previewTime } from './time.js';
 import { traumaStepFactor, stopShelterHealing } from './traumas.js';
 import { settleRaidXp, onRaidStart, onRaidEnd } from './death.js';
+import { gainFor } from './stats.js';
 
 export const DANGER_LEVELS = ['safe', 'medium', 'danger'];
 export const DANGER_NAMES = { safe: 'безпечна', medium: 'середня', danger: 'небезпечна' };
@@ -203,6 +204,7 @@ export function move(state, locations, to, ctx = {}) {
   const next = cloneState(state);
   next.raid.cell = [...to];
   reveal(next.raid, location);
+  if (next.raid.mode === 'careful') gainFor(next, 'carefulStep'); // Скритність (ПРС-09)
   const r = passTime(next, stepMinutes(next.raid.mode, state), ctx);
   return { ok: true, state: r.state, events: r.events };
 }

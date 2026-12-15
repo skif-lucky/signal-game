@@ -8,6 +8,9 @@
 import { cloneState } from './state.js';
 import { getSeason } from './time.js';
 import { cellName } from './raid.js';
+import { SKILLS } from './character.js';
+
+const SKILL_NAMES = Object.fromEntries(SKILLS.map((k) => [k.id, k.name]));
 
 export const JOURNAL_LIMIT = 200; // 📝 скільки записів зберігати (старші видаляються)
 
@@ -69,6 +72,10 @@ export function recordJournal(prev, next, events = [], result = {}, ctx = {}) {
   if (has('home') && prev.raid) {
     const xp = result.xp ? ` Досвід +${result.xp}.` : '';
     push(s, `Повернулися з «${locName(prev.raid.location)}».${xp}`);
+  }
+  // Навички, що виросли (B33).
+  for (const [id, level] of Object.entries(s.player?.skills ?? {})) {
+    if (level > (prev.player?.skills?.[id] ?? 0)) push(s, `Навичка «${SKILL_NAMES[id] ?? id}» — рівень ${level}.`);
   }
   if (has('levelUp')) push(s, `Новий рівень: ${s.player.level}. Максимум ХП +1, вільне очко характеристик.`);
   if (has('season')) push(s, `Настала пора року: ${getSeason(s).name.toLowerCase()}.`);

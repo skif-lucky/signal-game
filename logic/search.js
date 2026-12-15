@@ -21,6 +21,7 @@ import { passTime } from './actions.js';
 import { addItem, dropItem } from './inventory.js';
 import { zoneAt } from './raid.js';
 import { rollSpotted } from './evade.js';
+import { gainFor } from './stats.js';
 
 // ---------- Таблиця ворогів (content/enemies.csv) ----------
 
@@ -180,6 +181,9 @@ export function searchZone(state, ctx) {
   // Хто кого помітив першим (УНК-01, 02).
   if (foes.length > 0) next.raid.encounter = { zone: key, enemies: foes, spotted: rollSpotted(rng, next) };
   next.rng = rng.getState();
+  // Спостережливість росте від обшуку й від того, що помітили ворогів першими (ПРС-09).
+  gainFor(next, 'search');
+  if (next.raid.encounter?.spotted === 'player') gainFor(next, 'spotFirst');
 
   const t = passTime(next, SEARCH_MINUTES, ctx);
   const events = [items.length > 0 ? 'found' : 'nothingFound'];

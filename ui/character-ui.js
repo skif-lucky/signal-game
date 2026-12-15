@@ -1,9 +1,10 @@
 // Екран «Персонаж» (PLAN B28, SPEC ПРС-01…11, ІНТ-04).
 // Лише показ: значення збирає logic/character.js.
-// Розподіл очок і ріст навичок з'являться в B33 — поки екран лише показує.
+// Вільні очки вкладаються кнопкою «+1» біля характеристики (B33, logic/stats.js).
 
-import { el } from './dom.js';
+import { el, button } from './dom.js';
 import { characterSheet } from '../logic/character.js';
+import { spendPoint } from '../logic/stats.js';
 
 const fmt = (x) => String(x).replace('.', ',');
 
@@ -27,8 +28,8 @@ function pair(container, name, value, note) {
   container.append(row);
 }
 
-// ctx = { state, content }
-export function renderCharacter(app, { state, content }) {
+// ctx = { state, content, doAction }
+export function renderCharacter(app, { state, content, doAction }) {
   const c = characterSheet(state, content.catalog);
 
   // Рівень і досвід.
@@ -45,7 +46,7 @@ export function renderCharacter(app, { state, content }) {
   }
   if (state.raid) pair(head, 'Досвід цієї вилазки', fmt(c.raidXp), '(зарахується в укритті)');
   if (c.points > 0) pair(head, 'Вільні очки характеристик', c.points);
-  head.append(el('p', 'muted small', 'Рівень росте, коли досвід вилазки зараховано в укритті. Розподіл очок з\'явиться згодом (B33).'));
+  head.append(el('p', 'muted small', 'Рівень росте, коли досвід вилазки зараховано в укритті. Кожен рівень — +1 ХП і вільне очко характеристик.'));
   app.append(head);
 
   // Стан.
@@ -66,7 +67,25 @@ export function renderCharacter(app, { state, content }) {
   // Базові характеристики.
   const base = el('div', 'card slot');
   base.append(el('p', 'label', 'БАЗОВІ ХАРАКТЕРИСТИКИ'));
-  for (const ch of c.characteristics) pair(base, ch.name, ch.value);
+  const EFFECT = {
+    health: "+10 ХП за одиницю",
+    strength: 'вага, яку можна нести',
+    endurance: `отримана шкода ×${fmt(c.damageTaken)}`,
+    accuracy: 'шанс влучання',
+  };
+  if (c.points > 0) base.append(el('p', 'accent small', `Вільних очок: ${c.points}. Натисніть «+1», щоб вкласти.`));
+  for (const ch of c.characteristics) {
+    const row = el('div', 'row between stat-line');
+    const left = el('div');
+    left.append(el('div', null, ch.name), el('div', 'muted small', EFFECT[ch.id]));
+    const right = el('div', 'row');
+    right.style.alignItems = 'center';
+    right.append(el('span', 'mono', ch.bonus ? `${ch.value} (${ch.base} + ${ch.bonus})` : String(ch.value)));
+    if (c.points > 0) right.append(button('+1', () => doAction((s) => spendPoint(s, ch.id)), 'btn btn-ghost'));
+    row.append(left, right);
+    base.append(row);
+  }
+  base.append(el('p', 'muted small', 'Кожні 5 рівнів Медицини, Метаболізму, Технічних навичок і Фізпідготовки дають +1 до характеристики.'));
   app.append(base);
 
   // Навички по групах.
@@ -78,8 +97,8 @@ export function renderCharacter(app, { state, content }) {
       group = s.group;
       skills.append(el('p', 'muted small group-title', group));
     }
-    pair(skills, s.name, `${s.value}/${s.max}`);
+    pair(skills, s.name, `${s.value}/${s.max}`, s.need ? `· ${fmt(s.xp)}/${s.need}` : '· макс.');
   }
-  skills.append(el('p', 'muted small', 'Навички ростуть від використання (B33). Перки — кожні 10 рівнів навички.'));
+  skills.append(el('p', 'muted small', 'Навички ростуть від використання: бойові — від шкоди цією зброєю; Медицина — бинти й аптечки; Метаболізм — їжа й вода; Скритність — обережні кроки, схованки, втечі; Спостережливість — обшук і помічені першими вороги; Технічні — покращення укриття. Перки — кожні 10 рівнів навички (пізніше).'));
   app.append(skills);
 }

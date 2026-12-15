@@ -15,6 +15,7 @@
 
 import { cloneState } from './state.js';
 import { ContentError } from './content.js';
+import { stat as characteristic, gainFor } from './stats.js';
 
 export const MODULE_SCHEMA = {
   id: { type: 'id' },
@@ -112,7 +113,7 @@ export function hasPower(state) {
 export function statValue(state, stat) {
   const p = state.player;
   if (stat === 'playerLevel') return p.level;
-  if (CHARACTERISTICS.includes(stat)) return p.characteristics?.[stat] ?? START_CHARACTERISTIC;
+  if (CHARACTERISTICS.includes(stat)) return characteristic(state, stat);
   return p.skills?.[stat] ?? 0; // навички (B13 персонажа) — поки 0
 }
 
@@ -157,6 +158,7 @@ export function startUpgrade(state, shelter, moduleId, catalog, now) {
   const next = cloneState(state);
   for (const r of info.data.requiresItems) takeFromStash(next, r.id, r.value);
   next.credits -= info.data.credits;
+  gainFor(next, 'upgrade'); // Технічні навички ростуть (ПРС-09)
   if (info.data.minutes === 0) {
     next.shelter.modules[moduleId] = info.level;
     return { ok: true, state: next, events: ['upgradeDone'] };

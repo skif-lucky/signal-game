@@ -12,6 +12,7 @@
 // Усі числа з позначкою 📝 — чернеткові.
 
 import { cloneState } from './state.js';
+import { healthHpBonus } from './stats.js';
 
 // ---------- Витрата за годину ігрового часу (📝) ----------
 
@@ -55,7 +56,7 @@ export function effectiveMaxHp(state) {
   const step = radiationStep(state.player.radiation);
   const injury = state.player.injuryPenalty ?? 0;
   const weakened = (state.player.weakenedUntilDay ?? 0) > state.time.day ? WEAKENED_MAX_HP : 0;
-  return Math.max(1, state.player.maxHp - (step ? step.maxHpPenalty : 0) - injury - weakened);
+  return Math.max(1, state.player.maxHp + healthHpBonus(state) - (step ? step.maxHpPenalty : 0) - injury - weakened);
 }
 
 // Що минуло minutes хвилин: падають ситість і вода, нараховуються
