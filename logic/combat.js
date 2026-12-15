@@ -14,7 +14,7 @@
 // Кілька ворогів (до 4 одночасно, решта підходить згодом) і безпечний напрямок:
 // за хід вороги разом ніколи не цілять в усі три боки (enemyIntents, B19).
 // Частини тіла (голова / тулуб / ноги) — для одиночного пострілу або зброї з прицілом (B20).
-// Гранати — у B21.
+// Гранати з поясу (осколкова, оглушувальна, димова) — B21, числа в content/grenades.csv.
 //
 // Пачка патронів (БІЙ-01): на бій — одна пачка на кожну зброю, з якої
 // справді стріляли; списується при першому пострілі з неї. У бою лише з
@@ -64,6 +64,31 @@ export const SAFE_STRAY_FACTOR = 0.25; // розлітні кулі в безп�
 // Частини тіла (БІЙ-11, 12):
 export const LEG_SLOW_CHANCE = 0.3; // влучання в ноги → шанс перелому: ворог повільніше наближається
 export const SLOWED_FACTOR = 0.5; // з перебитою ногою ворог проходить половину звичайного
+// Гранати й дим (БІЙ-08, 21):
+export const SMOKE_VISIBILITY = { enemies: 0.4, player: 0.8 }; // у диму вороги бачать значно гірше
+
+export const GRENADE_SCHEMA = {
+  id: { type: 'id' },
+  type: { type: 'enum', values: ['frag', 'stun', 'smoke'] },
+  damage: { type: 'int', min: 0 }, // осколкова: шкода тим, хто у вибраному напрямку
+  missFactor: { type: 'number', min: 0, max: 1 }, // хто відійшов в інший бік — частка шкоди
+  knockback: { type: 'int', min: 0 }, // відкидання, м (збільшує дистанцію)
+  turns: { type: 'int', min: 0 }, // оглушення — ходів без дії; дим — скільки ходів
+  range: { type: 'int', min: 1 }, // далі не докинути, м
+  note: { type: 'string', optional: true },
+};
+
+// Перевіряє таблицю гранат: id є в items.csv і це граната.
+export function buildGrenades(rows, catalog) {
+  const problems = [];
+  for (const g of rows) {
+    if (!catalog[g.id]) problems.push(`grenades.csv: «${g.id}» немає в items.csv`);
+    else if (catalog[g.id].category !== 'grenade') problems.push(`grenades.csv: «${g.id}» в items.csv не граната`);
+  }
+  if (problems.length > 0) throw new ContentError(problems);
+  return Object.fromEntries(rows.map((g) => [g.id, g]));
+}
+
 export const SCOPE_MOD_PREFIX = 'scope'; // обвіс-приціл: id починається з «scope» (⏳ обвіс — B32)
 export const ENEMY_ARMOR_CONDITION = 100; // стан броні ворога на початку бою
 
@@ -103,6 +128,14 @@ export function distanceFactor(distance, range) {
 
 export function visibility(state) {
   return isNight(state) ? VISIBILITY.night : VISIBILITY.day;
+}
+
+// Видимість для сторони бою: 'player' — гравець (і союзники), 'enemies' — вороги.
+// Дим знижує видимість обом, але ворогам значно сильніше (БІЙ-08).
+export function sideVisibility(state, side) {
+  const base = visibility(state);
+  if (!(state.raid?.combat?.smoke > 0)) return base;
+  return Math.min(base, SMOKE_VISIBILITY[side]);
 }
 
 // 📝 Зношена зброя стріляє гірше: при стані 0 — половина точності (але стан 0 — не стріляє).
@@ -262,6 +295,10 @@ export function fightTurn(state, ctx, choice) {
     if (choice.slot === combat.slot) return fail('Ця зброя вже в руках');
     const w = weaponInSlot(state, data, choice.slot);
     if (w.error) return fail(w.error);
+  } else if (choice.action === 'grenade') {
+    const g = state.inventory.belt[choice.slot];
+    if (!g || !data.grenades?.[g.id]) return fail('На поясі в цьому слоті немає гранати');
+    if (!DIRECTIONS.includes(choice.dir)) return fail('Оберіть напрямок');
   } else if (choice.action !== 'approach') {
     return fail('Невідома дія');
   }
@@ -270,17 +307,25 @@ export function fightTurn(state, ctx, choice) {
   const rng = restoreRng(s.rng);
   const c = s.raid.combat;
   const log = [];
-  const vis = visibility(s);
+  const visPlayer = sideVisibility(s, 'player');
+  const visEnemies = sideVisibility(s, 'enemies');
 
   // 1. Вороги потай обирають, куди відійти й куди цілити (БІЙ-04).
   const plan = enemyIntents(rng, c.enemies.length);
-  const intents = plan.intents.map((it, i) => (c.enemies[i].hp > 0 ? it : null));
+  // Оглушений ворог цього ходу нічого не робить і не ухиляється.
+  const intents = plan.intents.map((it, i) => {
+    const f = c.enemies[i];
+    if (f.hp <= 0) return null;
+    return f.stunned > 0 ? { ...it, pos: f.lastPos ?? 'center', stunned: true } : it;
+  });
   const safe = plan.safe;
 
   // 2. Дія гравця.
   if (choice.action === 'switch') {
     c.slot = choice.slot;
     log.push(`Ви берете ${ctx.catalog[slotItem(s, c.slot).id].name}.`);
+  } else if (choice.action === 'grenade') {
+    throwGrenade(s, ctx, choice, intents, log);
   } else if (choice.action === 'approach') {
     const step = Math.round(APPROACH_METERS / legFactor(s));
     for (const f of c.enemies) if (f.hp > 0) f.distance = Math.max(MELEE_REACH, f.distance - step);
@@ -293,7 +338,7 @@ export function fightTurn(state, ctx, choice) {
     }
     const foe = c.enemies[attack.foe];
     const intent = intents[attack.foe];
-    const hits = rollPlayerHits(rng, s, attack, foe, intent, choice.dir, vis);
+    const hits = rollPlayerHits(rng, s, attack, foe, intent, choice.dir, visPlayer);
     const name = ctx.enemies[foe.id].name;
     if (hits === 0 && distanceFactor(foe.distance, attack.weapon.range) === 0) {
       log.push(`${name} задалеко (${foe.distance} м) — куля не долітає.`);
@@ -320,10 +365,19 @@ export function fightTurn(state, ctx, choice) {
   }
 
   // 3. Вороги діють. 📝 Повалений цього ходу ворог уже не стріляє.
-  c.enemies.forEach((f, i) => {
-    if (f.hp <= 0 || !intents[i]) return;
-    s = enemyActs(rng, s, ctx, f, intents[i], dodge, safe, vis, log);
-  });
+  // Кожен ворог береться з поточного стану: після влучання в гравця стан копіюється.
+  for (let i = 0; i < intents.length; i++) {
+    const f = s.raid.combat.enemies[i];
+    if (f.hp <= 0 || !intents[i]) continue;
+    f.lastPos = intents[i].pos;
+    if (f.stunned > 0) {
+      f.stunned -= 1;
+      log.push(`${ctx.enemies[f.id].name} оглушений — пропускає хід.`);
+      continue;
+    }
+    s = enemyActs(rng, s, ctx, f, intents[i], dodge, safe, visEnemies, log);
+  }
+  if (s.raid.combat.smoke > 0) s.raid.combat.smoke -= 1;
 
   // Замість поваленого підходить наступний ворог з тих, що чекали (БІЙ-15).
   const reserve = s.raid.combat.reserve ?? [];
@@ -376,6 +430,42 @@ export function rollPlayerHits(rng, state, attack, foe, intent, dir, vis) {
   const spread = spreadShots(n, dir, BURST_MAIN_SHARE + BURST_SKILL_SHARE * skill);
   const strayChance = round2(Math.min(1, chance * STRAY_ACCURACY * (1 + skill)));
   return countHits(rng, spread[intent.pos], guessed ? chance : strayChance);
+}
+
+// ---------- Гранати (БІЙ-21) ----------
+
+// Кидок гранати з поясу в напрямок dir. Змінює state (вже копію) на місці.
+function throwGrenade(state, ctx, choice, intents, log) {
+  const c = state.raid.combat;
+  const belt = state.inventory.belt;
+  const g = ctx.combat.grenades[belt[choice.slot].id];
+  belt[choice.slot].qty -= 1;
+  if (belt[choice.slot].qty === 0) belt[choice.slot] = null;
+  const name = ctx.catalog[g.id].name;
+  if (g.type === 'smoke') {
+    c.smoke = g.turns;
+    log.push(`${name}: усе затягло димом на ${g.turns} ход(и).`);
+    return;
+  }
+  log.push(`Ви кидаєте: ${name} — ${DIRECTION_NAMES[choice.dir]}.`);
+  c.enemies.forEach((f, i) => {
+    if (f.hp <= 0 || !intents[i] || f.distance > g.range) return;
+    const enemyName = ctx.enemies[f.id].name;
+    const inBlast = intents[i].pos === choice.dir;
+    if (g.type === 'stun') {
+      if (inBlast) {
+        f.stunned = g.turns;
+        log.push(`${enemyName} оглушений.`);
+      }
+      return;
+    }
+    // Осколкова: шкода є завжди; хто відійшов в інший бік — менша (броня тулуба теж допомагає).
+    const raw = Math.round(g.damage * (inBlast ? 1 : g.missFactor));
+    const h = hitDamage({ weapon: { id: g.id, damage: raw }, armor: f.armor ?? null });
+    f.hp = Math.max(0, f.hp - h.damage);
+    if (inBlast && f.hp > 0) f.distance += g.knockback; // відкидання збільшує дистанцію
+    log.push(`${enemyName}: −${h.damage} ХП${f.hp === 0 ? ' — повалено' : inBlast && g.knockback ? `, відкинуло на ${f.distance} м` : ''}.`);
+  });
 }
 
 // ---------- Частини тіла (БІЙ-11, 12) ----------

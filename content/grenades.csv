@@ -1,0 +1,4 @@
+id;type;damage;missFactor;knockback;turns;range;note
+grenade_frag;frag;40;0,4;5;0;30;📝 Шкода всім у вибраному напрямку, хто відійшов в інший бік — ×0,4. Відкидання +5 м
+grenade_stun;stun;0;0;0;1;30;📝 Хто в вибраному напрямку — пропускає 1 хід
+grenade_smoke;smoke;0;0;0;3;30;📝 Дим на 3 ходи: видимість ворогів 0,4, гравця 0,8

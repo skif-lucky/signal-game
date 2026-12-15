@@ -10,7 +10,7 @@ import { ITEM_EFFECT_SCHEMA } from '../logic/traumas.js';
 import { ENEMY_SCHEMA, buildEnemies } from '../logic/search.js';
 import { MODULE_SCHEMA, LEVEL_SCHEMA, buildShelter } from '../logic/shelter.js';
 import { WEAPON_SCHEMA, AMMO_SCHEMA, ARMOR_SCHEMA, byId, checkCombatContent } from '../logic/damage.js';
-import { checkEnemyCombat } from '../logic/combat.js';
+import { checkEnemyCombat, GRENADE_SCHEMA, buildGrenades } from '../logic/combat.js';
 
 async function fetchText(path) {
   const response = await fetch(path);
@@ -20,7 +20,7 @@ async function fetchText(path) {
 
 // Повертає { catalog, loot, locations, effects, enemies, shelter, combat }.
 export async function loadContent() {
-  const [itemsCsv, lootCsv, locationsJson, effectsCsv, enemiesCsv, modulesCsv, levelsCsv, weaponsCsv, ammoCsv, armorCsv] = await Promise.all([
+  const [itemsCsv, lootCsv, locationsJson, effectsCsv, enemiesCsv, modulesCsv, levelsCsv, weaponsCsv, ammoCsv, armorCsv, grenadesCsv] = await Promise.all([
     fetchText('content/items.csv'),
     fetchText('content/loot_weights.csv'),
     fetchText('content/locations.json'),
@@ -31,6 +31,7 @@ export async function loadContent() {
     fetchText('content/weapons.csv'),
     fetchText('content/ammo.csv'),
     fetchText('content/armor.csv'),
+    fetchText('content/grenades.csv'),
   ]);
   const catalog = buildCatalog(loadCsvTable(itemsCsv, ITEM_SCHEMA, 'items.csv'));
   const lootRows = loadCsvTable(lootCsv, LOOT_WEIGHTS_SCHEMA, 'loot_weights.csv');
@@ -52,7 +53,8 @@ export async function loadContent() {
   const ammoRows = loadCsvTable(ammoCsv, AMMO_SCHEMA, 'ammo.csv');
   const armorRows = loadCsvTable(armorCsv, ARMOR_SCHEMA, 'armor.csv');
   checkCombatContent({ items: catalog, weapons: weaponRows, ammo: ammoRows, armor: armorRows });
-  const combat = { weapons: byId(weaponRows), ammo: byId(ammoRows), armor: byId(armorRows) };
+  const grenades = buildGrenades(loadCsvTable(grenadesCsv, GRENADE_SCHEMA, 'grenades.csv'), catalog);
+  const combat = { weapons: byId(weaponRows), ammo: byId(ammoRows), armor: byId(armorRows), grenades };
   checkEnemyCombat(enemies, combat.weapons, combat.ammo);
   return { catalog, loot, locations, effects, enemies, shelter, combat };
 }

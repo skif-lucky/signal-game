@@ -555,6 +555,20 @@ function renderFight() {
   }
   box.append(shootRow);
 
+  // Гранати з поясу (БІЙ-21): кидок забирає хід, ухилитися можна.
+  current.inventory.belt.forEach((g, slot) => {
+    if (!g || !content.combat.grenades[g.id]) return;
+    box.append(el('p', 'label', `${content.catalog[g.id].name.toUpperCase()} ×${g.qty}`));
+    if (content.combat.grenades[g.id].type === 'smoke') {
+      box.append(button('Кинути', () => turn({ action: 'grenade', slot, dir: 'center' }), 'btn btn-ghost'));
+      return;
+    }
+    const row = el('div', 'row three');
+    for (const d of DIRECTIONS) row.append(button(DIRECTION_NAMES[d], () => turn({ action: 'grenade', slot, dir: d }), 'btn btn-ghost'));
+    box.append(row);
+  });
+  if (combat.smoke > 0) box.append(el('p', 'muted small', `Дим: ще ${combat.smoke} ход(и). Вороги бачать гірше.`));
+
   const other = el('div', 'row');
   other.append(button('Підійти', () => turn({ action: 'approach' }), 'btn btn-ghost'));
   for (const slot of WEAPON_SLOTS) {
