@@ -35,3 +35,13 @@ export async function checkForUpdate() {
   reg.waiting.postMessage('skipWaiting');
   return 'Оновлюємо…';
 }
+
+// Заборонити збільшення сторінки двома пальцями (рішення автора, B28).
+// Safari на iPhone не завжди слухає налаштування в index.html, тому
+// додатково гасимо сам жест. Подвійний тап вимикає touch-action у styles.css.
+export function disablePageZoom() {
+  document.addEventListener('gesturestart', (e) => e.preventDefault());
+  document.addEventListener('touchmove', (e) => {
+    if (e.touches.length > 1) e.preventDefault();
+  }, { passive: false });
+}

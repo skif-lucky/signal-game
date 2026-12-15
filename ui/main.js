@@ -42,7 +42,7 @@ import {
   startFight, fightTurn, weaponInSlot, canAimParts, chooseMelee, meleeId, packsFor, DIRECTIONS, DIRECTION_NAMES, DODGE_NAMES, WEAPON_SLOTS,
 } from '../logic/combat.js';
 import { carriedWeight, maxCarryWeight, backpackSlotCount } from '../logic/inventory.js';
-import { registerServiceWorker } from './pwa.js';
+import { registerServiceWorker, disablePageZoom } from './pwa.js';
 import { openStorage } from './storage.js';
 import { el, button, formatDate } from './dom.js';
 import { renderImportPanel } from './transfer-ui.js';
@@ -853,3 +853,4 @@ async function start() {
 if (app) start();
 
 registerServiceWorker();
+disablePageZoom();

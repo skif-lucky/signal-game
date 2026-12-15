@@ -90,7 +90,7 @@ p {
 textarea.code {
   width: 100%;
   font-family: 'IBM Plex Mono', ui-monospace, monospace;
-  font-size: 12px;
+  font-size: 16px; /* менше 16 px — iPhone сам збільшує сторінку при введенні */
   background: var(--bg);
   color: var(--text);
   border: 1px solid var(--line);
@@ -204,3 +204,7 @@ body { padding-bottom: 72px; }
 .gear.active { color: var(--accent); border-color: var(--accent); }
 body.text-large main { zoom: 1.15; } /* лише вміст: панель і шестерня поза main */
 .tab { font-size: 13px; padding-left: 2px; padding-right: 2px; }
+
+/* Без масштабування сторінки (рішення автора): подвійний тап не збільшує,
+   iPhone не збільшує текст сам. Розмір тексту — у ⚙ Налаштуваннях. */
+html { touch-action: manipulation; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
