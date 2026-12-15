@@ -31,13 +31,13 @@ import {
 } from '../logic/raid.js';
 import { loadContent } from './content-loader.js';
 import { hide, ambush, flee, hideChance } from '../logic/evade.js';
-import { wakeUp, deathMarkHere, takeDeathItems, isWeakened } from '../logic/death.js';
+import { wakeUp, deathMarkHere, isWeakened } from '../logic/death.js';
 import { isDead } from '../logic/status.js';
 import {
   moduleLevel, upgradeInfo, startUpgrade, completeUpgrades, upgradeMinutesLeft,
 } from '../logic/shelter.js';
 import {
-  searchZone, takeLoot, swapLoot, lootHere, isSearched, SEARCH_MINUTES,
+  searchZone, takeLoot, swapLoot, lootHere, isSearched, SEARCH_MINUTES, spillDeathItems,
 } from '../logic/search.js';
 import {
   startFight, fightTurn, weaponInSlot, canAimParts, chooseMelee, meleeId, packsFor, DIRECTIONS, DIRECTION_NAMES, DODGE_NAMES, WEAPON_SLOTS,
@@ -511,6 +511,9 @@ function actionButton(label, time, onClick, primary = false) {
 }
 
 function renderRaid() {
+  // Місце загибелі (ПРС-07): речі лягають на землю — у картці «НА ЗЕМЛІ»
+  // їх можна брати по одній, усе одразу або замість чогось з рюкзака.
+  checkDeathSpill();
   const raid = current.raid;
   const loc = content.locations[raid.location];
   const zone = zoneAt(loc, raid.cell);
@@ -622,14 +625,6 @@ function renderRaid() {
     return;
   }
 
-  // Місце загибелі (ПРС-07): забрати частину втрачених речей.
-  if (deathMarkHere(current)) {
-    const box = el('div', 'card slot');
-    box.append(el('p', 'label', 'МІСЦЕ ЗАГИБЕЛІ'));
-    for (const it of current.world.deathMark.items) box.append(el('p', 'small', `${content.catalog[it.id].name} ×${it.qty}`));
-    box.append(button('Забрати речі', () => doAction((s) => takeDeathItems(s, ctx()))));
-    app.append(box);
-  }
 
   questCard(app, true);
 
@@ -686,6 +681,16 @@ function renderRaid() {
 
 // Взяти знахідку. Якщо не влазить (слоти або вага) і в рюкзаку щось є —
 // відкриваємо вибір, що викласти натомість.
+// Дійшли до місця загибелі — речі лягають на землю (logic/search.js).
+function checkDeathSpill() {
+  if (!deathMarkHere(current)) return;
+  const r = spillDeathItems(current, content.locations);
+  if (!r.spilled) return;
+  const saved = autosave(storage, r.state, nowIso());
+  current = saved.ok ? saved.state : r.state;
+  message = 'Місце загибелі. Ваші речі лежать тут: заберіть потрібне — решта зникне після вилазки.';
+}
+
 function takeOrSwap(index) {
   const r = takeLoot(current, ctx(), index);
   if (!r.ok && current.inventory.backpack.length > 0) {

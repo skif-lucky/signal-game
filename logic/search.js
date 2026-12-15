@@ -23,6 +23,7 @@ import { zoneAt } from './raid.js';
 import { rollSpotted } from './evade.js';
 import { gainFor } from './stats.js';
 import { questFinds } from './quests.js';
+import { deathMarkHere } from './death.js';
 
 // ---------- Таблиця ворогів (content/enemies.csv) ----------
 
@@ -252,6 +253,20 @@ export function swapLoot(state, ctx, lootIndex, backpackIndex) {
   left.push({ ...dropped });
   out.raid.zoneLoot[key] = left;
   return { ok: true, state: out, events: ['swapped'] };
+}
+
+// Прийшли на місце загибелі (ПРС-07): ваші речі лягають тут на землю, і їх
+// можна брати по одній, усе одразу або замість чогось з рюкзака — як знахідки.
+// Що не забрали — зникне разом з усім, що лежить на землі, після вилазки.
+// Повертає { state, spilled } (spilled — скільки стопок лягло).
+export function spillDeathItems(state, locations) {
+  const mark = deathMarkHere(state);
+  if (!mark || state.raid.encounter) return { state, spilled: 0 };
+  const next = cloneState(state);
+  const key = groundKey(next, locations);
+  next.raid.zoneLoot = { ...(next.raid.zoneLoot ?? {}), [key]: [...(next.raid.zoneLoot?.[key] ?? []), ...mark.items] };
+  next.world.deathMark = null;
+  return { state: next, spilled: mark.items.length };
 }
 
 // Викласти предмет (або частину стопки) тут: у вилазці він лягає в зону чи на
