@@ -68,20 +68,35 @@ export async function checkForUpdate(localVersion) {
   return { text: 'У вас найновіша версія.', stuck: false };
 }
 
-// Примусове оновлення: прибрати офлайн-копію файлів гри й завантажити все заново.
+// Примусове оновлення: встановити свіжу офлайн-частину гри (sw.js) під новою
+// адресою — вона заново скачає всі файли з сервера в обхід кешу — і
+// перезапустити сторінку через неї (лише так браузер забуває старі файли).
 // Збереження гри (слоти, налаштування) лежать окремо й НЕ зачіпаються.
+// Повертає текст помилки, якщо не вийшло (інакше сторінка перезапускається).
 export async function forceUpdate() {
-  if ('serviceWorker' in navigator) {
-    const regs = await navigator.serviceWorker.getRegistrations();
-    await Promise.all(regs.map((r) => r.unregister()));
+  if (!('serviceWorker' in navigator)) {
+    location.reload();
+    return null;
   }
-  if ('caches' in window) {
-    const names = await caches.keys();
-    await Promise.all(names.filter((n) => n.startsWith('signal-rpg-')).map((n) => caches.delete(n)));
+  try {
+    const reg = await navigator.serviceWorker.register(`./sw.js?force=${Date.now()}`);
+    const worker = reg.installing ?? reg.waiting;
+    if (!worker) return 'Не вдалося почати оновлення. Спробуйте ще раз.';
+    if (worker.state !== 'installed') {
+      await new Promise((resolve) => {
+        const timer = setTimeout(resolve, 30000);
+        worker.addEventListener('statechange', () => {
+          if (worker.state === 'installed' || worker.state === 'redundant') { clearTimeout(timer); resolve(); }
+        });
+      });
+    }
+    if (!reg.waiting) return 'Не вдалося завантажити файли. Перевірте інтернет і спробуйте ще раз.';
+    navigator.serviceWorker.addEventListener('controllerchange', () => location.reload(), { once: true });
+    reg.waiting.postMessage('skipWaiting');
+    return null;
+  } catch {
+    return 'Не вдалося завантажити файли. Перевірте інтернет і спробуйте ще раз.';
   }
-  const url = new URL(location.href);
-  url.searchParams.set('fresh', Date.now());
-  location.replace(url.toString());
 }
 
 // Заборонити збільшення сторінки двома пальцями (рішення автора, B28).

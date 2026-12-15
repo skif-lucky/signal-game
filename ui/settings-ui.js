@@ -79,7 +79,16 @@ export function renderSettings(app, ctx) {
   if (updateResult) about.append(el('p', 'notice', updateResult.text));
   // Якщо звичайне оновлення не допомагає — примусове. Ігри й налаштування не зачіпає.
   if (updateResult?.stuck) {
-    about.append(button('Примусово оновити', () => { forceUpdate(); }));
+    const force = button('Примусово оновити', async () => {
+      force.disabled = true;
+      force.textContent = 'Завантажуємо файли…';
+      const error = await forceUpdate();
+      if (error) {
+        updateResult = { text: error, stuck: true };
+        ctx.rerender();
+      }
+    });
+    about.append(force);
     about.append(el('p', 'muted small', 'Гра заново завантажить свої файли з інтернету. Збереження й налаштування лишаться.'));
   }
   app.append(about);

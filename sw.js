@@ -9,7 +9,7 @@
 //    (це перевіряє тест), інакше гравці не отримають нову версію;
 // 2) кожен новий файл гри треба додати в FILES (це теж перевіряє тест).
 
-const CACHE_VERSION = '0.0.37';
+const CACHE_VERSION = '0.0.38';
 const CACHE_NAME = `signal-rpg-${CACHE_VERSION}`;
 
 const FILES = [
@@ -75,7 +75,11 @@ const FILES = [
 
 // Встановлення: зберегти всі файли в новий кеш.
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(FILES)));
+  // cache: 'reload' — брати файли з сервера, а не з кешу браузера: інакше нова
+  // версія може зберегти в себе старі файли (GitHub Pages дозволяє кешувати 10 хв).
+  event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(
+    FILES.map((f) => new Request(f, { cache: 'reload' })),
+  )));
 });
 
 // Активація: видалити кеші старих версій.
