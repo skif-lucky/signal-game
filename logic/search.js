@@ -213,3 +213,30 @@ export function takeLoot(state, ctx, index) {
   next.raid.zoneLoot[key] = left;
   return { ok: true, state: next, events: left.length > 0 ? ['notAllTaken'] : [], note: error };
 }
+
+// Обміняти: викласти стопку з рюкзака (backpackIndex) у цю зону і взяти
+// знахідку (lootIndex) — коли рюкзак повний або завелика вага (ІНВ-05).
+// Викладене лишається в зоні: його можна забрати назад до кінця вилазки.
+// Якщо знахідка не влазить навіть після обміну — нічого не змінюється.
+export function swapLoot(state, ctx, lootIndex, backpackIndex) {
+  if (!state.raid) return fail('Ви в укритті');
+  if (state.raid.encounter) return fail('Спершу розберіться з ворогами');
+  const zone = currentZone(state, ctx.locations);
+  if (!zone) return fail('Тут нічого немає');
+  const key = zoneKey(state.raid, zone);
+  const pile = state.raid.zoneLoot?.[key] ?? [];
+  const wanted = pile[lootIndex];
+  if (!wanted) return fail('Тут нічого немає');
+  const dropped = state.inventory.backpack[backpackIndex];
+  if (!dropped) return fail('У рюкзаку немає такого предмета');
+
+  const next = cloneState(state);
+  next.inventory.backpack.splice(backpackIndex, 1);
+  const r = addItem(next, ctx.catalog, 'backpack', { ...wanted });
+  if (!r.ok) return fail(`${r.error}. Викладіть щось інше або більше`);
+  const out = r.state;
+  const left = pile.filter((_, i) => i !== lootIndex);
+  left.push({ ...dropped });
+  out.raid.zoneLoot[key] = left;
+  return { ok: true, state: out, events: ['swapped'] };
+}

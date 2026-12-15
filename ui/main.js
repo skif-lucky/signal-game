@@ -36,7 +36,7 @@ import {
   moduleLevel, upgradeInfo, startUpgrade, completeUpgrades, upgradeMinutesLeft,
 } from '../logic/shelter.js';
 import {
-  searchZone, takeLoot, lootHere, isSearched, SEARCH_MINUTES,
+  searchZone, takeLoot, swapLoot, lootHere, isSearched, SEARCH_MINUTES,
 } from '../logic/search.js';
 import {
   startFight, fightTurn, weaponInSlot, canAimParts, chooseMelee, meleeId, packsFor, DIRECTIONS, DIRECTION_NAMES, DODGE_NAMES, WEAPON_SLOTS,
@@ -60,6 +60,7 @@ let current = null;
 let message = warning; // повідомлення для гравця (помилка збереження тощо)
 let importSlot = null; // у який слот зараз відкрито імпорт
 let content = null; // довідники з папки content/ (завантажуються на старті)
+let swapFor = null; // яку знахідку хочемо взяти замість речі з рюкзака (ІНВ-05)
 let screen = 'main'; // 'main' — укриття або вилазка; 'inventory' — інвентар
 
 const nowIso = () => new Date().toISOString();
@@ -494,10 +495,13 @@ function renderRaid() {
         const d = content.catalog[item.id];
         const extra = item.condition !== undefined ? ` · стан ${item.condition}/${item.maxCondition}` : '';
         row.append(el('p', null, `${d.name} ×${item.qty}${extra}`));
-        row.append(button('Взяти', () => doAction((s) => takeLoot(s, ctx(), i)), 'btn btn-ghost'));
+        row.append(button('Взяти', () => takeOrSwap(i), 'btn btn-ghost'));
         box.append(row);
       });
-      if (pile.length > 1) box.append(button('Взяти все', () => doAction((s) => takeLoot(s, ctx()))));
+      if (pile.length > 1) box.append(button('Взяти все', () => { swapFor = null; doAction((s) => takeLoot(s, ctx())); }));
+      // Не влазить — вибрати, що викласти з рюкзака замість знахідки.
+      if (swapFor !== null && pile[swapFor]) box.append(renderSwap(pile[swapFor]));
+      else swapFor = null;
     }
     app.append(box);
   }
@@ -510,6 +514,41 @@ function renderRaid() {
     bag.append(el('p', 'small', `${content.catalog[it.id].name} ×${it.qty}`));
   }
   app.append(bag);
+}
+
+// Взяти знахідку. Якщо не влазить (слоти або вага) і в рюкзаку щось є —
+// відкриваємо вибір, що викласти натомість.
+function takeOrSwap(index) {
+  const r = takeLoot(current, ctx(), index);
+  if (!r.ok && current.inventory.backpack.length > 0) {
+    swapFor = index;
+    message = `${r.error}. Оберіть, що викласти тут натомість.`;
+    renderGame();
+    return;
+  }
+  swapFor = null;
+  doAction(() => r);
+}
+
+// Картка «Що викласти?»: кожна стопка рюкзака з кнопкою «Викласти».
+function renderSwap(wanted) {
+  const box = el('div', 'card slot');
+  const d = content.catalog[wanted.id];
+  box.append(el('p', 'label', `ЩО ВИКЛАСТИ, ЩОБ УЗЯТИ «${d.name} ×${wanted.qty}»?`));
+  box.append(el('p', 'small muted', 'Викладене лишиться тут — його можна забрати назад до кінця вилазки.'));
+  current.inventory.backpack.forEach((it, b) => {
+    const row = el('div', 'row between');
+    const def = content.catalog[it.id];
+    const w = String(Math.round(def.weight * it.qty * 100) / 100).replace('.', ',');
+    const extra = it.condition !== undefined ? ` · стан ${it.condition}/${it.maxCondition}` : '';
+    row.append(el('p', null, `${def.name} ×${it.qty} · ${w} кг${extra}`));
+    row.append(button('Викласти', () => {
+      doAction((s) => swapLoot(s, ctx(), swapFor, b));
+    }, 'btn btn-ghost'));
+    box.append(row);
+  });
+  box.append(button('Скасувати', () => { swapFor = null; message = null; renderGame(); }, 'btn btn-ghost'));
+  return box;
 }
 
 // ---------- Дії ----------
@@ -540,6 +579,7 @@ const EVENT_TEXT = {
   hidden: 'Ви перечекали — вороги пройшли повз.',
   hideFailed: 'Сховатися не вдалося — вас помітили.',
   notAllTaken: 'Усе не влізло: решта лишилася тут.',
+  swapped: 'Обміняли: викладене лежить тут.',
   maxHpRestored: 'Травми вилікувано: максимум здоров’я відновився.',
   painkillerEnded: 'Знеболювальне перестало діяти.',
 };
@@ -558,6 +598,7 @@ function doAction(action) {
     renderGame();
     return;
   }
+  swapFor = null; // будь-яка вдала дія закриває вибір «що викласти»
   // Повернулися в укриття — кровотеча почне гоїтися за реальним часом.
   const afterHome = (r.events ?? []).includes('home') ? startShelterHealing(r.state, nowIso()) : r.state;
   const unlocked = refreshUnlocks(afterHome, content.locations);
