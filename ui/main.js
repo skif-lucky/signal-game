@@ -27,11 +27,12 @@ import {
   zoneAt, linkAt, isRevealed, isAdjacent, cellName, previewStep, DANGER_NAMES,
 } from '../logic/raid.js';
 import { loadContent } from './content-loader.js';
+import { hide, ambush, flee, hideChance } from '../logic/evade.js';
 import {
   moduleLevel, upgradeInfo, startUpgrade, completeUpgrades, upgradeMinutesLeft,
 } from '../logic/shelter.js';
 import {
-  searchZone, takeLoot, retreat, lootHere, isSearched, SEARCH_MINUTES,
+  searchZone, takeLoot, lootHere, isSearched, SEARCH_MINUTES,
 } from '../logic/search.js';
 import {
   startFight, fightTurn, weaponInSlot, canAimParts, chooseMelee, meleeId, packsFor, DIRECTIONS, DIRECTION_NAMES, DODGE_NAMES, WEAPON_SLOTS,
@@ -390,11 +391,20 @@ function renderRaid() {
       foes.append(el('p', null, `${e.name}${n > 1 ? ` ×${n}` : ''}`));
       if (e.hint) foes.append(el('p', 'muted small', e.hint));
     }
+    // Хто помітив першим (УНК-01, 02).
+    const fresh = () => { fightChoice = { target: 0, dodge: 'center', part: 'torso' }; };
     const row = el('div', 'row');
-    row.append(button('Бій', () => { fightChoice = { target: 0, dodge: 'center', part: 'torso' }; doAction((s) => startFight(s, ctx())); }));
-    row.append(button('Відступити', () => doAction((s) => retreat(s, ctx())), 'btn btn-ghost'));
+    if (raid.encounter.spotted === 'player') {
+      foes.append(el('p', 'small', 'Вас ще не помітили.'));
+      row.append(button(`Сховатися (${Math.round(hideChance(current) * 100)}%)`, () => { fresh(); doAction((s) => hide(s, ctx())); }));
+      row.append(button('Атакувати першим', () => { fresh(); doAction((s) => ambush(s, ctx())); }));
+    } else {
+      foes.append(el('p', 'danger small', 'Вас помітили!'));
+      row.append(button('Бій', () => { fresh(); doAction((s) => startFight(s, ctx())); }));
+    }
+    row.append(button('Втекти', () => doAction((s) => flee(s, ctx())), 'btn btn-ghost'));
     foes.append(row);
-    foes.append(el('p', 'muted small', '📝 Відступ поки без втрат; ціна втечі — у наступних завданнях.'));
+    foes.append(el('p', 'muted small', 'Втеча вдається завжди, але можна загубити частину речей з рюкзака й трохи здоров’я.'));
     app.append(foes);
     return;
   }
@@ -453,7 +463,8 @@ const EVENT_TEXT = {
   found: 'Дещо знайшлося.',
   nothingFound: 'Нічого корисного.',
   enemies: 'Вас помітили!',
-  retreated: 'Ви відступили.',
+  hidden: 'Ви перечекали — вороги пройшли повз.',
+  hideFailed: 'Сховатися не вдалося — вас помітили.',
   notAllTaken: 'Усе не влізло: решта лишилася тут.',
   maxHpRestored: 'Травми вилікувано: максимум здоров’я відновився.',
   painkillerEnded: 'Знеболювальне перестало діяти.',
@@ -483,6 +494,7 @@ function doAction(action) {
   const saved = autosave(storage, unlocked.state, nowIso());
   current = saved.ok ? saved.state : unlocked.state;
   if (r.note && !texts.length) texts.push(r.note);
+  else if ((r.events ?? []).includes('fled')) texts.unshift(r.note); // ціна втечі — завжди на виду
   // Бій закінчився перемогою — показуємо, як минув останній хід.
   if ((r.events ?? []).includes('victory') && r.log) texts.unshift(...r.log);
   message = saved.ok ? (texts.join(' ') || null) : saved.error;
@@ -594,7 +606,7 @@ function renderFight() {
     other.append(button(`Взяти: ${content.catalog[it.id].name}`, () => turn({ action: 'switch', slot }), 'btn btn-ghost'));
   }
   box.append(other);
-  box.append(button('Відступити', () => doAction((s) => retreat(s, ctx())), 'btn btn-danger'));
+  box.append(button('Втекти', () => doAction((s) => flee(s, ctx())), 'btn btn-danger'));
   app.append(box);
 }
 

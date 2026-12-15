@@ -408,12 +408,17 @@ export function fightTurn(state, ctx, choice) {
     const f = s.raid.combat.enemies[i];
     if (f.hp <= 0 || !intents[i]) continue;
     f.lastPos = intents[i].pos;
+    if (s.raid.combat.surprise) continue; // застали зненацька — перший хід вороги не діють
     if (f.stunned > 0) {
       f.stunned -= 1;
       log.push(`${ctx.enemies[f.id].name} оглушений — пропускає хід.`);
       continue;
     }
     s = enemyActs(rng, s, ctx, f, intents[i], dodge, safe, visEnemies, log);
+  }
+  if (s.raid.combat.surprise) {
+    log.push('Вороги не встигли відповісти — ви напали зненацька.');
+    s.raid.combat.surprise = false;
   }
   if (s.raid.combat.smoke > 0) s.raid.combat.smoke -= 1;
 

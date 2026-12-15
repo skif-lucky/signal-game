@@ -20,6 +20,7 @@ import { rollLoot } from './loot.js';
 import { passTime } from './actions.js';
 import { addItem } from './inventory.js';
 import { zoneAt } from './raid.js';
+import { rollSpotted } from './evade.js';
 
 // ---------- Таблиця ворогів (content/enemies.csv) ----------
 
@@ -165,10 +166,11 @@ export function searchZone(state, ctx) {
   const rng = restoreRng(next.rng);
   const items = withCondition(rng, ctx.catalog, rollZoneLoot(rng, ctx.loot, location.lootType, zone.danger));
   const foes = rollEnemies(rng, ctx.enemies, location.id, zone.danger);
-  next.rng = rng.getState();
   next.raid.searched.push(key);
   next.raid.zoneLoot = { ...(next.raid.zoneLoot ?? {}), [key]: items };
-  if (foes.length > 0) next.raid.encounter = { zone: key, enemies: foes };
+  // Хто кого помітив першим (УНК-01, 02).
+  if (foes.length > 0) next.raid.encounter = { zone: key, enemies: foes, spotted: rollSpotted(rng, next) };
+  next.rng = rng.getState();
 
   const t = passTime(next, SEARCH_MINUTES, ctx);
   const events = [items.length > 0 ? 'found' : 'nothingFound'];
@@ -210,16 +212,4 @@ export function takeLoot(state, ctx, index) {
   const next = cloneState(current);
   next.raid.zoneLoot[key] = left;
   return { ok: true, state: next, events: left.length > 0 ? ['notAllTaken'] : [], note: error };
-}
-
-// 📝 Тимчасово, поки немає втечі з її ціною (B26): відступити до бою або з бою.
-export const RETREAT_MINUTES = 5;
-export function retreat(state, ctx) {
-  if (!state.raid?.encounter) return fail('Ворогів поруч немає');
-  if (state.raid.combat?.result) return fail('Бій закінчено');
-  const next = cloneState(state);
-  next.raid.encounter = null;
-  next.raid.combat = null;
-  const t = passTime(next, RETREAT_MINUTES, ctx);
-  return { ok: true, state: t.state, events: ['retreated', ...t.events] };
 }
