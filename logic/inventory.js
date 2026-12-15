@@ -49,6 +49,8 @@ export const ITEM_SCHEMA = {
   lootWeight: { type: 'int', min: 0, optional: true, default: 0 },
   lootMin: { type: 'int', min: 1, optional: true, default: 1 },
   lootMax: { type: 'int', min: 1, optional: true, default: 1 },
+  // 📝 Базова ціна в кредитах (для торгівлі й оцінки цінності луту).
+  price: { type: 'int', min: 0 },
   note: { type: 'string', optional: true },
 };
 

@@ -26,6 +26,10 @@ import {
   zoneAt, linkAt, isRevealed, isAdjacent, cellName, previewStep, DANGER_NAMES,
 } from '../logic/raid.js';
 import { loadContent } from './content-loader.js';
+import {
+  searchZone, takeLoot, retreat, lootHere, isSearched, SEARCH_MINUTES,
+} from '../logic/search.js';
+import { carriedWeight, maxCarryWeight, backpackSlotCount } from '../logic/inventory.js';
 import { registerServiceWorker } from './pwa.js';
 import { openStorage } from './storage.js';
 import { el, button, formatDate } from './dom.js';
@@ -309,6 +313,54 @@ function renderRaid() {
   }
   here.append(actions);
   app.append(here);
+
+  // Вороги поруч (B15). Бій і втеча — у наступних завданнях.
+  if (raid.encounter) {
+    const foes = el('div', 'card slot');
+    foes.append(el('p', 'label danger', 'ВОРОГИ'));
+    const counts = {};
+    for (const f of raid.encounter.enemies) counts[f.id] = (counts[f.id] ?? 0) + 1;
+    for (const [id, n] of Object.entries(counts)) {
+      const e = content.enemies[id];
+      foes.append(el('p', null, `${e.name}${n > 1 ? ` ×${n}` : ''}`));
+      if (e.hint) foes.append(el('p', 'muted small', e.hint));
+    }
+    foes.append(el('p', 'muted small', 'Бою ще немає в грі. Поки що можна лише відступити.'));
+    foes.append(button('Відступити', () => doAction((s) => retreat(s, ctx())), 'btn btn-danger'));
+    app.append(foes);
+    return;
+  }
+
+  // Обшук зони і знахідки (B15).
+  if (zone) {
+    const box = el('div', 'card slot');
+    box.append(el('p', 'label', 'ОБШУК'));
+    if (!isSearched(current, content.locations)) {
+      box.append(button(`Обшукати (${formatDuration(SEARCH_MINUTES)})`, () => doAction((s) => searchZone(s, ctx()))));
+    } else {
+      const pile = lootHere(current, content.locations);
+      if (pile.length === 0) box.append(el('p', 'muted', 'Тут більше нічого немає.'));
+      pile.forEach((item, i) => {
+        const row = el('div', 'row between');
+        const d = content.catalog[item.id];
+        const extra = item.condition !== undefined ? ` · стан ${item.condition}/${item.maxCondition}` : '';
+        row.append(el('p', null, `${d.name} ×${item.qty}${extra}`));
+        row.append(button('Взяти', () => doAction((s) => takeLoot(s, ctx(), i)), 'btn btn-ghost'));
+        box.append(row);
+      });
+      if (pile.length > 1) box.append(button('Взяти все', () => doAction((s) => takeLoot(s, ctx()))));
+    }
+    app.append(box);
+  }
+
+  // Рюкзак коротко: слоти й вага (повний екран інвентаря — пізніше).
+  const bag = el('div', 'card slot');
+  const weight = carriedWeight(current, content.catalog);
+  bag.append(el('p', 'label', `РЮКЗАК · ${current.inventory.backpack.length}/${backpackSlotCount(current, content.catalog)} СЛОТІВ · ${String(weight).replace('.', ',')}/${maxCarryWeight(current)} КГ`));
+  for (const it of current.inventory.backpack) {
+    bag.append(el('p', 'small', `${content.catalog[it.id].name} ×${it.qty}`));
+  }
+  app.append(bag);
 }
 
 // ---------- Дії ----------
@@ -325,11 +377,18 @@ const EVENT_TEXT = {
   death: 'Ви загинули.',
   home: 'Ви повернулися в укриття.',
   bleedStopped: 'Кровотеча зупинилася.',
+  found: 'Дещо знайшлося.',
+  nothingFound: 'Нічого корисного.',
+  enemies: 'Вас помітили!',
+  retreated: 'Ви відступили.',
+  notAllTaken: 'Усе не влізло: решта лишилася тут.',
   maxHpRestored: 'Травми вилікувано: максимум здоров’я відновився.',
   painkillerEnded: 'Знеболювальне перестало діяти.',
 };
 
-const ctx = () => ({ catalog: content.catalog });
+const ctx = () => ({
+  catalog: content.catalog, loot: content.loot, enemies: content.enemies, locations: content.locations,
+});
 
 // Будь-яка значуща дія: логіка повертає { ok, state, events } або { ok: false, error },
 // потім — автозбереження (SPEC ЗБР-01).
@@ -349,6 +408,7 @@ function doAction(action) {
   }
   const saved = autosave(storage, unlocked.state, nowIso());
   current = saved.ok ? saved.state : unlocked.state;
+  if (r.note && !texts.length) texts.push(r.note);
   message = saved.ok ? (texts.join(' ') || null) : saved.error;
   renderGame();
 }

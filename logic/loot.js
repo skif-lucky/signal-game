@@ -69,18 +69,21 @@ export function rollCategory(rng, tables, locationType) {
 }
 
 // Одна знахідка: { id, qty, category }.
-export function rollLootItem(rng, tables, locationType) {
+// valueTilt — нахил до цінніших предметів (0 — без нахилу): вага предмета
+// множиться на ціну^valueTilt. Небезпечні зони дають цінніший лут (КРТ-05).
+export function rollLootItem(rng, tables, locationType, valueTilt = 0) {
   const category = rollCategory(rng, tables, locationType);
-  const item = rng.weighted(tables.itemsByCategory[category], (it) => it.lootWeight);
+  const weightOf = (it) => it.lootWeight * Math.max(1, it.price ?? 1) ** valueTilt;
+  const item = rng.weighted(tables.itemsByCategory[category], weightOf);
   const qty = rng.int(item.lootMin, item.lootMax);
   return { id: item.id, qty, category };
 }
 
 // Кілька знахідок. Однакові предмети об'єднуються.
-export function rollLoot(rng, tables, locationType, count) {
+export function rollLoot(rng, tables, locationType, count, valueTilt = 0) {
   const found = new Map();
   for (let i = 0; i < count; i++) {
-    const { id, qty } = rollLootItem(rng, tables, locationType);
+    const { id, qty } = rollLootItem(rng, tables, locationType, valueTilt);
     found.set(id, (found.get(id) ?? 0) + qty);
   }
   return [...found].map(([id, qty]) => ({ id, qty }));

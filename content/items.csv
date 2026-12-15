@@ -1,36 +1,36 @@
-id;name;category;weight;stack;slot;belt;backpackSlots;maxCondition;lootCategory;lootWeight;lootMin;lootMax;note
-pistol_9;Пістолет 9 мм;weapon;0,8;1;weapon;ні;;100;weapons;40;1;1;📝 чернетка ваги
-smg_9;Пістолет-кулемет 9 мм;weapon;2,5;1;weapon;ні;;100;weapons;20;1;1;
-shotgun_12;Дробовик 12 кал.;weapon;3,4;1;weapon;ні;;100;weapons;25;1;1;
-rifle_545;Автомат 5.45;weapon;3,3;1;weapon;ні;;100;weapons;15;1;1;
-knife_bayonet;Штиковий ніж;melee;0,3;1;melee;ні;;;;;;;Холодна зброя не зношується 📝
-axe;Сокира;melee;1,2;1;melee;ні;;;;;;;
-ammo_9;Патрон 9 мм;ammo;0,01;60;;ні;;;ammo;35;5;20;
-ammo_9_plus;Патрон 9 мм посилений;ammo;0,01;60;;ні;;;ammo;10;5;15;
-ammo_12;Патрон 12 кал. (дріб);ammo;0,05;20;;ні;;;ammo;25;3;10;
-ammo_545;Патрон 5.45;ammo;0,01;60;;ні;;;ammo;25;10;30;
-ammo_545_exp;Патрон 5.45 експансивний;ammo;0,01;60;;ні;;;ammo;5;5;15;
-vest_light;Легкий бронежилет;armor;4;1;armor;ні;;100;weapons;8;1;1;
-helmet_basic;Каска;helmet;1,2;1;helmet;ні;;100;weapons;10;1;1;
-backpack_small;Малий рюкзак;backpack;0,6;1;backpack;ні;8;;materials;4;1;1;
-backpack_tourist;Туристичний рюкзак;backpack;1,4;1;backpack;ні;14;;materials;2;1;1;
-headphones_active;Активні навушники;headphones;0,4;1;headphones;ні;;;electronics;5;1;1;
-respirator;Респіратор;radiation;0,3;1;radiation;ні;;;medicine;8;1;1;
-bandage;Бинт;medical;0,05;10;;ні;;;medicine;40;1;3;
-medkit;Аптечка;medical;0,4;3;;так;;;medicine;15;1;1;
-painkiller;Знеболювальне;medical;0,05;10;;так;;;medicine;30;1;3;
-grenade_frag;Осколкова граната;grenade;0,6;3;;так;;;ammo;4;1;1;
-grenade_stun;Оглушувальна граната;grenade;0,5;3;;так;;;ammo;3;1;1;
-grenade_smoke;Димова граната;grenade;0,5;3;;так;;;ammo;3;1;1;
-canned_food;Консерва;food;0,4;5;;ні;;;food;60;1;3;
-water_bottle;Пляшка води;water;0,5;5;;ні;;;food;40;1;2;
-scrap_metal;Металобрухт;material;0,5;20;;ні;;;materials;60;1;4;
-gunpowder_green;Порох (зелений);material;0,1;20;;ні;;;materials;15;1;3;
-battery;Батарейка;misc;0,05;10;;ні;;;electronics;50;1;4;
-circuit_board;Плата з радіодеталями;misc;0,2;10;;ні;;;electronics;30;1;2;Знадобиться для радіо (квести «Сигнал»)
-spare_parts;Запчастини;material;0,4;20;;ні;;;tech;60;1;3;
-repair_kit;Ремонтний набір;misc;1;3;;ні;;;tech;15;1;1;
-fuel_can;Каністра пального;misc;5;1;;ні;;;fuel;70;1;1;
-fuel_small;Пляшка пального;misc;1;5;;ні;;;fuel;30;1;2;
-tourniquet;Джгут;medical;0,1;3;;ні;;;medicine;10;1;1;Важку кровотечу перетворює на легку
-splint;Шина;medical;0,3;2;;ні;;;medicine;8;1;1;Єдине лікування перелому
+id;name;category;weight;stack;slot;belt;backpackSlots;maxCondition;lootCategory;lootWeight;lootMin;lootMax;price;note
+pistol_9;Пістолет 9 мм;weapon;0,8;1;weapon;ні;;100;weapons;40;1;1;300;📝 чернетка ваги
+smg_9;Пістолет-кулемет 9 мм;weapon;2,5;1;weapon;ні;;100;weapons;20;1;1;700;
+shotgun_12;Дробовик 12 кал.;weapon;3,4;1;weapon;ні;;100;weapons;25;1;1;550;
+rifle_545;Автомат 5.45;weapon;3,3;1;weapon;ні;;100;weapons;15;1;1;1200;
+knife_bayonet;Штиковий ніж;melee;0,3;1;melee;ні;;;;;;;60;Холодна зброя не зношується 📝
+axe;Сокира;melee;1,2;1;melee;ні;;;;;;;60;
+ammo_9;Патрон 9 мм;ammo;0,01;60;;ні;;;ammo;35;5;20;3;
+ammo_9_plus;Патрон 9 мм посилений;ammo;0,01;60;;ні;;;ammo;10;5;15;6;
+ammo_12;Патрон 12 кал. (дріб);ammo;0,05;20;;ні;;;ammo;25;3;10;6;
+ammo_545;Патрон 5.45;ammo;0,01;60;;ні;;;ammo;25;10;30;5;
+ammo_545_exp;Патрон 5.45 експансивний;ammo;0,01;60;;ні;;;ammo;5;5;15;9;
+vest_light;Легкий бронежилет;armor;4;1;armor;ні;;100;weapons;8;1;1;500;
+helmet_basic;Каска;helmet;1,2;1;helmet;ні;;100;weapons;10;1;1;250;
+backpack_small;Малий рюкзак;backpack;0,6;1;backpack;ні;8;;materials;4;1;1;120;
+backpack_tourist;Туристичний рюкзак;backpack;1,4;1;backpack;ні;14;;materials;2;1;1;350;
+headphones_active;Активні навушники;headphones;0,4;1;headphones;ні;;;electronics;5;1;1;400;
+respirator;Респіратор;radiation;0,3;1;radiation;ні;;;medicine;8;1;1;150;
+bandage;Бинт;medical;0,05;10;;ні;;;medicine;40;1;3;15;
+medkit;Аптечка;medical;0,4;3;;так;;;medicine;15;1;1;120;
+painkiller;Знеболювальне;medical;0,05;10;;так;;;medicine;30;1;3;40;
+grenade_frag;Осколкова граната;grenade;0,6;3;;так;;;ammo;4;1;1;150;
+grenade_stun;Оглушувальна граната;grenade;0,5;3;;так;;;ammo;3;1;1;120;
+grenade_smoke;Димова граната;grenade;0,5;3;;так;;;ammo;3;1;1;90;
+canned_food;Консерва;food;0,4;5;;ні;;;food;60;1;3;25;
+water_bottle;Пляшка води;water;0,5;5;;ні;;;food;40;1;2;15;
+scrap_metal;Металобрухт;material;0,5;20;;ні;;;materials;60;1;4;5;
+gunpowder_green;Порох (зелений);material;0,1;20;;ні;;;materials;15;1;3;20;
+battery;Батарейка;misc;0,05;10;;ні;;;electronics;50;1;4;10;
+circuit_board;Плата з радіодеталями;misc;0,2;10;;ні;;;electronics;30;1;2;80;Знадобиться для радіо (квести «Сигнал»)
+spare_parts;Запчастини;material;0,4;20;;ні;;;tech;60;1;3;30;
+repair_kit;Ремонтний набір;misc;1;3;;ні;;;tech;15;1;1;200;
+fuel_can;Каністра пального;misc;5;1;;ні;;;fuel;70;1;1;150;
+fuel_small;Пляшка пального;misc;1;5;;ні;;;fuel;30;1;2;35;
+tourniquet;Джгут;medical;0,1;3;;ні;;;medicine;10;1;1;30;Важку кровотечу перетворює на легку
+splint;Шина;medical;0,3;2;;ні;;;medicine;8;1;1;40;Єдине лікування перелому
