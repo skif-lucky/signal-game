@@ -12,6 +12,7 @@
 
 import { createRng } from './rng.js';
 import { GAME_VERSION } from './version.js';
+import { migrate } from './migrations.js';
 
 // Номер версії ФОРМАТУ збереження. Збільшується, коли змінюється
 // будова стану. Старі збереження тоді оновлює міграція (B10).
@@ -132,6 +133,7 @@ export function serializeState(state) {
 
 // Перетворює текст назад у стан. Якщо текст пошкоджений або
 // збереження з новішої версії гри — зрозуміла помилка.
+// Збереження старішого формату автоматично оновлюється (SPEC ЗБР-05).
 export function parseState(text) {
   let data;
   try {
@@ -139,12 +141,18 @@ export function parseState(text) {
   } catch {
     throw new Error('Збереження пошкоджене: це не текст збереження гри');
   }
-  checkState(data);
-  return data;
+  return upgradeState(data);
 }
 
-// Перевіряє, що об'єкт схожий на стан гри. Кидає помилку з поясненням.
-export function checkState(state) {
+// Перевіряє об'єкт збереження й оновлює його до поточного формату.
+export function upgradeState(data) {
+  checkFormatVersion(data);
+  const upgraded = migrate(data, CURRENT_FORMAT_VERSION);
+  checkState(upgraded);
+  return upgraded;
+}
+
+function checkFormatVersion(state) {
   if (state === null || typeof state !== 'object' || Array.isArray(state)) {
     throw new Error('Збереження пошкоджене: немає даних гри');
   }
@@ -157,6 +165,11 @@ export function checkState(state) {
       `Збереження з новішої версії гри (формат ${v}, підтримується до ${CURRENT_FORMAT_VERSION}). Оновіть гру.`,
     );
   }
+}
+
+// Перевіряє, що об'єкт схожий на стан гри. Кидає помилку з поясненням.
+export function checkState(state) {
+  checkFormatVersion(state);
   const required = ['seed', 'rng', 'time', 'player', 'inventory', 'shelter', 'world', 'quests', 'traders'];
   const missing = required.filter((key) => !(key in state));
   if (missing.length > 0) {

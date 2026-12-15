@@ -1,10 +1,9 @@
 // Шар інтерфейсу: бере дані з логіки й показує їх на сторінці.
 // Тут немає правил гри — лише показ і передача дій гравця в логіку.
 //
-// Зараз (PLAN B06) екранів два:
-// 1) вибір гри — 3 слоти збереження;
-// 2) тимчасовий екран гри з однією тестовою дією, щоб перевірити,
-//    що прогрес переживає перезавантаження сторінки.
+// Зараз екранів два:
+// 1) вибір гри — 3 слоти збереження, імпорт у слот (B06, B10);
+// 2) тимчасовий екран гри з тестовими діями й експортом (B06, B07, B10).
 
 import { buildInfo } from '../logic/version.js';
 import { createNewState } from '../logic/state.js';
@@ -12,10 +11,14 @@ import { newSeed } from '../logic/rng.js';
 import {
   listSlots, loadFromSlot, saveToSlot, deleteSlot,
   getActiveSlot, setActiveSlot, autosave,
+  getBeforeImport, restoreBeforeImport, getExportInfo,
 } from '../logic/saves.js';
+import { exportReminderDue } from '../logic/transfer.js';
 import { advanceMinutes, previewTime, describeTime, formatDuration } from '../logic/time.js';
 import { registerServiceWorker } from './pwa.js';
 import { openStorage } from './storage.js';
+import { el, button, formatDate } from './dom.js';
+import { renderExportPanel, renderImportPanel } from './transfer-ui.js';
 
 const app = document.getElementById('app');
 const versionEl = document.getElementById('build-info');
@@ -26,30 +29,9 @@ const { storage, warning } = openStorage();
 // Поточна гра (стан) і її слот. null — гра не вибрана.
 let current = null;
 let message = warning; // повідомлення для гравця (помилка збереження тощо)
+let importSlot = null; // у який слот зараз відкрито імпорт
 
 const nowIso = () => new Date().toISOString();
-
-// Невеликий помічник: створити елемент з класом і текстом.
-function el(tag, className, text) {
-  const node = document.createElement(tag);
-  if (className) node.className = className;
-  if (text !== undefined) node.textContent = text;
-  return node;
-}
-
-function button(text, onClick, className = 'btn') {
-  const b = el('button', className, text);
-  b.type = 'button';
-  b.addEventListener('click', onClick);
-  return b;
-}
-
-function formatDate(iso) {
-  if (!iso) return '';
-  return new Date(iso).toLocaleString('uk-UA', {
-    day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit',
-  });
-}
 
 function showMessage(container) {
   if (message) container.append(el('p', 'notice', message));
@@ -68,12 +50,17 @@ function renderSlots() {
     const title = el('p', 'label', `СЛОТ ${info.slot}${info.slot === active ? ' · ОСТАННІЙ' : ''}`);
     card.append(title);
 
+    const importButton = button('Імпорт', () => { importSlot = info.slot; message = null; renderSlots(); }, 'btn btn-ghost');
     if (info.status === 'empty') {
       card.append(el('p', 'muted', 'Порожньо'));
-      card.append(button('Нова гра', () => startNewGame(info.slot)));
+      const row = el('div', 'row');
+      row.append(button('Нова гра', () => startNewGame(info.slot)), importButton);
+      card.append(row);
     } else if (info.status === 'broken') {
       card.append(el('p', 'danger', 'Збереження зіпсоване, відкрити неможливо.'));
-      card.append(button('Видалити', () => confirmDelete(info.slot), 'btn btn-danger'));
+      const row = el('div', 'row');
+      row.append(button('Видалити', () => confirmDelete(info.slot), 'btn btn-danger'), importButton);
+      card.append(row);
     } else {
       card.append(el('p', null, `День ${info.day} · рівень ${info.level}`));
       card.append(el('p', 'muted', `Збережено ${formatDate(info.lastSavedAt)}`));
@@ -82,16 +69,43 @@ function renderSlots() {
       }
       const row = el('div', 'row');
       row.append(button('Продовжити', () => continueGame(info.slot)));
+      row.append(importButton);
       row.append(button('Видалити', () => confirmDelete(info.slot), 'btn btn-ghost'));
       card.append(row);
     }
+    // Копія, зроблена перед імпортом (ЗБР-04): її можна повернути.
+    const before = getBeforeImport(storage, info.slot);
+    if (before) {
+      card.append(button(
+        `Повернути стан до імпорту (день ${before.time.day}, рівень ${before.player.level})`,
+        () => confirmRestore(info.slot),
+        'btn btn-ghost',
+      ));
+    }
     app.append(card);
+    if (importSlot === info.slot) {
+      renderImportPanel(app, {
+        slot: info.slot,
+        storage,
+        hasCurrent: info.status !== 'empty',
+        onDone: (text) => { importSlot = null; message = text; renderSlots(); },
+        onCancel: () => { importSlot = null; renderSlots(); },
+      });
+    }
   }
 
   // Попередження з SPEC ЗБР-06.
   app.append(el('p', 'muted small',
     'Увага: очищення даних браузера (історії, даних сайтів) видаляє збереження. ' +
-    'Експорт у файл з’явиться в наступних версіях.'));
+    'Робіть експорт у файл або код — кнопки є на екрані гри.'));
+}
+
+function confirmRestore(slot) {
+  if (window.confirm(`Повернути в слот ${slot} гру, яка була до імпорту? Імпортована гра піде в копію.`)) {
+    const r = restoreBeforeImport(storage, slot, nowIso());
+    message = r.ok ? `Слот ${slot}: повернуто стан до імпорту.` : r.error;
+    renderSlots();
+  }
 }
 
 function startNewGame(slot) {
@@ -144,6 +158,13 @@ function renderGame() {
   card.append(el('p', 'muted', `Автозбереження: ${formatDate(current.lastSavedAt)}`));
   app.append(card);
 
+  // Нагадування про експорт (ЗБР-06).
+  const slot = getActiveSlot(storage);
+  if (exportReminderDue(getExportInfo(storage, slot), current, nowIso())) {
+    app.append(el('p', 'notice', 'Давно не робили копію гри. Збережіть її у файл або код — це 10 секунд.'));
+  }
+  renderExportPanel(app, { state: current, slot, storage });
+
   app.append(el('p', 'muted small',
     'Тимчасовий екран для перевірки збережень і часу. Справжні вилазки — у наступних ' +
     'завданнях; тестові кнопки пропускають час навіть в укритті.'));
@@ -154,7 +175,7 @@ function renderGame() {
     const label = `Тест: +${formatDuration(minutes)} → ${preview.clockAfter}`;
     app.append(button(label, () => doAction((s) => advanceMinutes(s, minutes)), 'btn btn-ghost'));
   }
-  app.append(button('До вибору гри', () => { current = null; message = null; renderSlots(); }, 'btn btn-ghost'));
+  app.append(button('До вибору гри', () => { current = null; message = null; importSlot = null; renderSlots(); }, 'btn btn-ghost'));
 }
 
 // Будь-яка значуща дія: логіка повертає новий стан, потім автозбереження (SPEC ЗБР-01).

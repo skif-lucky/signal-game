@@ -33,6 +33,16 @@ export function backupKey(slot) {
   return `${slotKey(slot)}/backup`;
 }
 
+// Ключ копії стану, зробленої перед імпортом (SPEC ЗБР-04).
+export function beforeImportKey(slot) {
+  return `${slotKey(slot)}/before-import`;
+}
+
+// Ключ, де записано, коли востаннє робили експорт зі слота (SPEC ЗБР-06).
+export function exportInfoKey(slot) {
+  return `${slotKey(slot)}/export-info`;
+}
+
 // Ключ, де записано номер активного слота.
 export const ACTIVE_SLOT_KEY = `${PREFIX}/active-slot`;
 
@@ -141,6 +151,8 @@ export function listSlots(storage) {
 export function deleteSlot(storage, slot) {
   storage.removeItem(slotKey(slot));
   storage.removeItem(backupKey(slot));
+  storage.removeItem(beforeImportKey(slot));
+  storage.removeItem(exportInfoKey(slot));
   if (getActiveSlot(storage) === slot) storage.removeItem(ACTIVE_SLOT_KEY);
 }
 
@@ -161,6 +173,63 @@ export function autosave(storage, state, now) {
   const slot = getActiveSlot(storage);
   if (slot === null) return { ok: false, error: 'Не вибрано слот збереження' };
   return saveToSlot(storage, slot, state, now);
+}
+
+// ---------- Імпорт (SPEC ЗБР-04) ----------
+
+// Записує імпортований стан у слот. Перед цим поточний вміст слота
+// (якщо він є) відкладається в «копію до імпорту», щоб його можна
+// було повернути. Повертає те саме, що saveToSlot.
+export function importIntoSlot(storage, slot, state, now) {
+  const current = storage.getItem(slotKey(slot));
+  try {
+    if (current !== null && isValidSave(current)) {
+      storage.setItem(beforeImportKey(slot), current);
+    }
+  } catch {
+    return { ok: false, error: 'Браузер не дав зробити резервну копію. Імпорт скасовано.' };
+  }
+  return saveToSlot(storage, slot, state, now);
+}
+
+// Чи є копія стану до імпорту, і що в ній (для показу гравцю).
+export function getBeforeImport(storage, slot) {
+  const text = storage.getItem(beforeImportKey(slot));
+  if (text === null) return null;
+  try {
+    return parseState(text);
+  } catch {
+    return null;
+  }
+}
+
+// Повертає стан, який був до імпорту. Імпортований стан при цьому
+// теж не губиться: він міняється місцями з копією.
+export function restoreBeforeImport(storage, slot, now) {
+  const previous = getBeforeImport(storage, slot);
+  if (!previous) return { ok: false, error: 'Немає копії стану до імпорту' };
+  const imported = storage.getItem(slotKey(slot));
+  const r = saveToSlot(storage, slot, previous, now);
+  if (r.ok && imported !== null) storage.setItem(beforeImportKey(slot), imported);
+  return r;
+}
+
+// ---------- Коли востаннє робили експорт (SPEC ЗБР-06) ----------
+
+export function getExportInfo(storage, slot) {
+  try {
+    return JSON.parse(storage.getItem(exportInfoKey(slot)) ?? 'null');
+  } catch {
+    return null;
+  }
+}
+
+export function setExportInfo(storage, slot, info) {
+  try {
+    storage.setItem(exportInfoKey(slot), JSON.stringify(info));
+  } catch {
+    // не страшно: гра просто нагадає про експорт ще раз
+  }
 }
 
 // Просте сховище в пам'яті з тими ж діями, що й localStorage.

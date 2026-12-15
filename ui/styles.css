@@ -85,3 +85,17 @@ p {
 }
 .btn-ghost { background: transparent; color: var(--text); border-color: var(--line); }
 .btn-danger { background: transparent; color: var(--danger); border-color: var(--danger); }
+
+/* Експорт та імпорт (B10). */
+textarea.code {
+  width: 100%;
+  font-family: 'IBM Plex Mono', ui-monospace, monospace;
+  font-size: 12px;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 8px;
+  word-break: break-all;
+}
+input[type='file'] { color: var(--muted); font: inherit; font-size: 14px; }
