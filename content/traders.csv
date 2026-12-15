@@ -1,0 +1,7 @@
+id;name;spot;group;sells;buys;specialty;dailyTypes;dailyItems;unlockLevel;rival;mvp;note
+baryga;Барига;Біля входу, на розкладному столі;neutral;food|water|material|misc|backpack;*;;bring|explore;food|water|material|misc;0;;так;Скуповує все, без надбавки за спеціалізацію
+medic;Лікарка;Намет з червоним хрестом;neutral;medical|food|water;medical|food|water;medical;bring|explore;medical;0;;так;Дейлі: ліки й розвідка
+gunsmith;Зброяр;Броньований кіоск;deserters;weapon|ammo|attachment|armor|helmet|grenade;weapon|ammo|attachment|armor|helmet|grenade|melee;weapon|ammo|attachment;kill|craft;ammo;5;;так;📝 відкривається на рівні 5 (або квестом — пізніше)
+mechanic;Механік;Під тентом із запчастинами;neutral;material|misc;material|misc;misc;bring;misc;10;;ні;Після MVP
+fence;Скупник;Задній ряд, без вивіски;bandits;misc|weapon;*;misc;kill|bring;misc;0;quartermaster;ні;Після MVP
+quartermaster;Інтендант;Пост із мішками з піском;military;armor|helmet|grenade|ammo;armor|helmet|grenade|ammo;armor|helmet|grenade;explore|kill;ammo;0;fence;ні;Після MVP

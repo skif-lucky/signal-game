@@ -55,6 +55,10 @@ import { recordJournal } from '../logic/journal.js';
 import { renderCityMap, resetMapSelection } from './map-ui.js';
 import { renderCharacter } from './character-ui.js';
 import { renderWorkshop } from './workshop-ui.js';
+import { renderMarket } from './market-ui.js';
+import { refreshMarket } from '../logic/market.js';
+import { trackDailies } from '../logic/dailies.js';
+import { talkOptions, talk } from '../logic/talk.js';
 import { workbenchLevel } from '../logic/workshop.js';
 import { renderInventory, resetInventorySelection } from './inventory-ui.js';
 import { giveStartKit } from '../logic/start-kit.js';
@@ -247,6 +251,15 @@ function checkShelterRest() {
 }
 
 // Покращення модулів теж ідуть у реальному часі (ЧАС-01).
+// «Барахолка»: о 04:00 за годинником пристрою — новий асортимент і дейлі (СЮЖ-05).
+function checkMarket() {
+  if (!current || !content.traders) return;
+  const r = refreshMarket(current, ctx(), nowIso(), new Date().getTimezoneOffset());
+  if (!r.changed) return;
+  const saved = autosave(storage, r.state, nowIso());
+  current = saved.ok ? saved.state : r.state;
+}
+
 function checkUpgrades() {
   if (!current) return;
   const r = completeUpgrades(current, nowIso());
@@ -368,16 +381,18 @@ function navBar() {
 // Екрани «Карта» і «Персонаж»: заголовок, повідомлення, вміст, панель.
 function renderTabScreen(name) {
   app.replaceChildren();
-  const titles = { map: 'Карта міста', journal: 'Щоденник', settings: 'Налаштування', character: 'Персонаж', workshop: 'Майстерня' };
+  const titles = { map: 'Карта міста', journal: 'Щоденник', settings: 'Налаштування', character: 'Персонаж', workshop: 'Майстерня', market: 'Барахолка' };
   app.append(gameHeader(titles[name]));
   showMessage(app);
-  const view = { state: current, content, doAction, gameCtx: ctx(), rerender: renderGame };
+  const view = { state: current, content, doAction, gameCtx: ctx(), rerender: renderGame, nowIso: nowIso() };
   if (name === 'map') renderCityMap(app, view);
   else if (name === 'journal') renderJournal(app, view);
   else if (name === 'settings') {
     renderSettings(app, { ...view, slot: getActiveSlot(storage), storage, toSlots });
   } else if (name === 'workshop') {
     renderWorkshop(app, view);
+  } else if (name === 'market') {
+    renderMarket(app, view);
   } else renderCharacter(app, view);
   navBar();
 }
@@ -396,12 +411,13 @@ function renderGame() {
   clearInterval(healingTimer);
   clearChrome();
   if (current.raid?.combat || isDead(current)) screen = 'main';
-  if ((screen === 'map' || screen === 'workshop') && current.raid) screen = 'main'; // карта міста й майстерня — лише з укриття
+  if (['map', 'workshop', 'market'].includes(screen) && current.raid) screen = 'main'; // карта, майстерня й «Барахолка» — лише з укриття
+  if (!current.raid) checkMarket(); // нова доба — новий асортимент і дейлі (СЮЖ-05)
   if (screen === 'inventory') {
     renderInventoryScreen();
     return;
   }
-  if (['map', 'character', 'journal', 'settings', 'workshop'].includes(screen)) {
+  if (['map', 'character', 'journal', 'settings', 'workshop', 'market'].includes(screen)) {
     renderTabScreen(screen);
     return;
   }
@@ -449,6 +465,8 @@ function renderGame() {
 
   app.append(section('МОДУЛІ', `СЛОТ ${getActiveSlot(storage)}`));
   app.append(renderModules());
+  // «Барахолка» (B36): торговці й дейлі — з укриття, без вилазки (ТРГ-01).
+  app.append(button('Барахолка: торговці й завдання', () => { screen = 'market'; message = null; renderGame(); window.scrollTo(0, 0); }, 'btn btn-ghost'));
   // Майстерня (B32): ремонт, крафт, обвіс — з «Верстаком» 1+.
   if (workbenchLevel(current) >= 1) {
     app.append(button('Верстак: майстерня', () => { screen = 'workshop'; message = null; renderGame(); window.scrollTo(0, 0); }, 'btn btn-ghost'));
@@ -581,6 +599,24 @@ function renderRaid() {
     }
     row.append(button('Втекти', () => doAction((s) => flee(s, ctx())), 'btn btn-ghost'));
     foes.append(row);
+    // Переговори (УНК-05): лише з людьми й до бою.
+    const talks = talkOptions(current, ctx());
+    if (talks.length > 0) {
+      foes.append(el('p', 'label', 'ЗАГОВОРИТИ'));
+      const tr = el('div', 'actions');
+      for (const o of talks) {
+        const pct = Math.round(o.chance * 100);
+        if (o.id === 'peace') tr.append(button(`Розійтися мирно (${pct}%)`, () => { fresh(); doAction((s) => talk(s, ctx(), 'peace')); }, 'btn btn-ghost'));
+        if (o.id === 'bribe') {
+          const what = o.plan?.credits ? `${o.cost} кр.` : o.plan ? 'речі з рюкзака' : `${o.cost} кр. — немає`;
+          const b = button(`Відкупитися: ${what} (${pct}%)`, () => { fresh(); doAction((s) => talk(s, ctx(), 'bribe')); }, 'btn btn-ghost');
+          b.disabled = !o.plan;
+          tr.append(b);
+        }
+      }
+      foes.append(tr);
+      foes.append(el('p', 'muted small', 'Не домовились — починається бій.'));
+    }
     foes.append(el('p', 'muted small', 'Втеча вдається завжди, але можна загубити частину речей з рюкзака й трохи здоров’я.'));
     app.append(foes);
     return;
@@ -730,7 +766,7 @@ const journalCtx = () => ({ locations: content.locations, enemies: content.enemi
 const ctx = () => ({
   catalog: content.catalog, loot: content.loot, enemies: content.enemies, locations: content.locations,
   combat: content.combat, effects: content.effects, mods: content.mods, recipes: content.recipes,
-  quests: content.quests,
+  quests: content.quests, traders: content.traders,
 });
 
 // Будь-яка значуща дія: логіка повертає { ok, state, events } або { ok: false, error },
@@ -755,11 +791,13 @@ function doAction(action) {
     texts.push(`Відкрито: ${unlocked.opened.map((id) => content.locations[id].name).join(', ')}.`);
   }
   // Щоденник: що сталося за цю дію (B28).
-  const noted = recordJournal(current, unlocked.state, r.events ?? [], { ...r, questNotes }, journalCtx());
+  const journaled = recordJournal(current, unlocked.state, r.events ?? [], { ...r, questNotes }, journalCtx());
+  // Дейлі (B36): перемоги й відвідані зони.
+  const noted = trackDailies(current, journaled, r.events ?? [], ctx());
   const saved = autosave(storage, noted, nowIso());
   current = saved.ok ? saved.state : noted;
   if (r.note && !texts.length) texts.push(r.note);
-  else if ((r.events ?? []).includes('fled')) texts.unshift(r.note); // ціна втечі — завжди на виду
+  else if (r.note && ['fled', 'talked', 'talkFailed'].some((e) => (r.events ?? []).includes(e))) texts.unshift(r.note); // ціна втечі й переговорів — завжди на виду
   // Бій закінчився перемогою — показуємо, як минув останній хід.
   if ((r.events ?? []).includes('victory') && r.log) texts.unshift(...r.log);
   message = saved.ok ? (texts.join(' ') || null) : saved.error;
