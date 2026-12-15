@@ -77,6 +77,8 @@ export function recordJournal(prev, next, events = [], result = {}, ctx = {}) {
   for (const [id, level] of Object.entries(s.player?.skills ?? {})) {
     if (level > (prev.player?.skills?.[id] ?? 0)) push(s, `Навичка «${SKILL_NAMES[id] ?? id}» — рівень ${level}.`);
   }
+  // Квести (B34): тексти кроків і завершення приходять готовими.
+  for (const text of result.questNotes ?? []) push(s, text);
   if (has('levelUp')) push(s, `Новий рівень: ${s.player.level}. Максимум ХП +1, вільне очко характеристик.`);
   if (has('season')) push(s, `Настала пора року: ${getSeason(s).name.toLowerCase()}.`);
   if (has('startKit')) push(s, 'Отримали стартовий набір.');

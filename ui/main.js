@@ -10,6 +10,7 @@
 // Нижня панель (ІНТ-04): Укриття/Локація · Інвентар; у бою панелі немає.
 // Повні екрани з макета (нижня панель тощо) — у завданнях інтерфейсу.
 
+import { syncQuests, questActionInfo, questAction, activeQuests } from '../logic/quests.js';
 import { buildInfo } from '../logic/version.js';
 import { createNewState } from '../logic/state.js';
 import { newSeed } from '../logic/rng.js';
@@ -178,7 +179,8 @@ function startNewGame(slot) {
   const fresh = createNewState({ seed: newSeed(), now: nowIso() });
   const opened = refreshUnlocks(fresh, content.locations).state; // стартові локації
   const kit = giveStartKit(opened, content.catalog, content.startKit).state; // стартовий набір (📝 для тесту)
-  const state = recordJournal(opened, kit, ['newGame', 'startKit'], {}, journalCtx());
+  const q = syncQuests(kit, content.quests); // перший квест «Сигнал» (B34)
+  const state = recordJournal(opened, q.state, ['newGame', 'startKit'], { questNotes: q.notes }, journalCtx());
   const r = saveToSlot(storage, slot, state, nowIso());
   if (!r.ok) {
     message = r.error;
@@ -200,7 +202,10 @@ function continueGame(slot) {
     return;
   }
   setActiveSlot(storage, slot);
-  current = refreshUnlocks(loaded.state, content.locations).state;
+  // Старі збереження отримують перший квест (B34).
+  const q = syncQuests(loaded.state, content.quests);
+  const synced = q.notes.length ? recordJournal(loaded.state, q.state, [], { questNotes: q.notes }, journalCtx()) : q.state;
+  current = refreshUnlocks(synced, content.locations).state;
   message = loaded.status === 'backup'
     ? 'Відкрито попередню копію збереження: остання дія могла не зберегтися.'
     : null;
@@ -426,6 +431,7 @@ function renderGame() {
   app.append(pictureSlot('ІЛЮСТРАЦІЯ УКРИТТЯ'));
   app.append(statusBars(current));
   conditionsLine(app);
+  questCard(app);
 
   // Холодна зброя (БІЙ-02а): завжди з собою, міняється лише в укритті.
   app.append(section('ХОЛОДНА ЗБРОЯ'));
@@ -589,6 +595,8 @@ function renderRaid() {
     app.append(box);
   }
 
+  questCard(app, true);
+
   // Обшук зони, знахідки й викладене гравцем (B15, ІНВ-05).
   // Поза зонами картка є лише тоді, коли тут щось лежить.
   const pile = lootHere(current, content.locations);
@@ -692,6 +700,7 @@ const EVENT_TEXT = {
   repaired: 'Відремонтовано.',
   disassembled: 'Розібрано: запчастини на складі.',
   crafted: 'Готово: лежить на складі.',
+  questFind: 'Серед знахідок — те, що потрібно для завдання.',
   modInstalled: 'Обвіс встановлено.',
   modRemoved: 'Обвіс знято — лежить на складі.',
   season: 'Змінилася пора року.',
@@ -721,6 +730,7 @@ const journalCtx = () => ({ locations: content.locations, enemies: content.enemi
 const ctx = () => ({
   catalog: content.catalog, loot: content.loot, enemies: content.enemies, locations: content.locations,
   combat: content.combat, effects: content.effects, mods: content.mods, recipes: content.recipes,
+  quests: content.quests,
 });
 
 // Будь-яка значуща дія: логіка повертає { ok, state, events } або { ok: false, error },
@@ -735,13 +745,17 @@ function doAction(action) {
   swapFor = null; // будь-яка вдала дія закриває вибір «що викласти»
   // Повернулися в укриття — кровотеча почне гоїтися за реальним часом.
   const afterHome = (r.events ?? []).includes('home') ? startShelterHealing(r.state, nowIso()) : r.state;
-  const unlocked = refreshUnlocks(afterHome, content.locations);
-  const texts = (r.events ?? []).map((e) => EVENT_TEXT[e]).filter(Boolean);
+  // Квести (B34): зараховуємо знайдене, завершення відкриває локації.
+  const q = syncQuests(afterHome, content.quests);
+  const questNotes = [...(r.notes ?? []), ...q.notes];
+  const unlocked = refreshUnlocks(q.state, content.locations);
+  const texts = [...(r.events ?? []), ...q.events].map((e) => EVENT_TEXT[e]).filter(Boolean);
+  texts.push(...questNotes);
   if (unlocked.opened.length > 0) {
     texts.push(`Відкрито: ${unlocked.opened.map((id) => content.locations[id].name).join(', ')}.`);
   }
   // Щоденник: що сталося за цю дію (B28).
-  const noted = recordJournal(current, unlocked.state, r.events ?? [], r, journalCtx());
+  const noted = recordJournal(current, unlocked.state, r.events ?? [], { ...r, questNotes }, journalCtx());
   const saved = autosave(storage, noted, nowIso());
   current = saved.ok ? saved.state : noted;
   if (r.note && !texts.length) texts.push(r.note);
@@ -750,6 +764,27 @@ function doAction(action) {
   if ((r.events ?? []).includes('victory') && r.log) texts.unshift(...r.log);
   message = saved.ok ? (texts.join(' ') || null) : saved.error;
   renderGame();
+}
+
+// ---------- Завдання (B34, СЮЖ-02) ----------
+
+// Картка поточного завдання. inRaid — у вилазці показуємо лише,
+// коли тут можна щось зробити для завдання (щоб не захаращувати екран).
+function questCard(parent, inRaid = false) {
+  const info = questActionInfo(current, ctx());
+  const list = activeQuests(current, content.quests);
+  if (list.length === 0 || (inRaid && !info)) return;
+  const box = el('div', 'card slot');
+  box.append(el('p', 'label', 'ЗАВДАННЯ'));
+  for (const { quest, step } of list) {
+    box.append(el('p', null, `«${quest.name}»`));
+    if (step) box.append(el('p', 'small', step.text));
+  }
+  if (info) {
+    box.append(button(info.label, () => doAction((s) => questAction(s, ctx())), info.ok ? 'btn' : 'btn btn-ghost'));
+    if (!info.ok) box.append(el('p', 'muted small', info.reason));
+  }
+  parent.append(box);
 }
 
 // ---------- Смерть (B27, ПРС-07) ----------

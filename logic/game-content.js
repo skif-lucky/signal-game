@@ -12,6 +12,7 @@ import { checkEnemyCombat, GRENADE_SCHEMA, buildGrenades } from './combat.js';
 import { START_KIT_SCHEMA, checkStartKit } from './start-kit.js';
 import { NOTE_SCHEMA } from './notes.js';
 import { MOD_SCHEMA, RECIPE_SCHEMA, buildMods, buildRecipes } from './workshop.js';
+import { buildQuests } from './quests.js';
 
 
 // Файли з папки content/, які потрібні грі.
@@ -31,6 +32,7 @@ export const CONTENT_FILES = [
   'notes.csv',
   'mods.csv',
   'recipes.csv',
+  'quests.json',
 ];
 
 // texts — { 'items.csv': 'текст…', … }. Повертає готові довідники
@@ -38,7 +40,7 @@ export const CONTENT_FILES = [
 export function buildContent(texts) {
   const missingFiles = CONTENT_FILES.filter((f) => typeof texts[f] !== 'string');
   if (missingFiles.length > 0) throw new ContentError(missingFiles.map((f) => `Немає файлу content/${f}`));
-  const [itemsCsv, lootCsv, locationsJson, effectsCsv, enemiesCsv, modulesCsv, levelsCsv, weaponsCsv, ammoCsv, armorCsv, grenadesCsv, kitCsv, notesCsv, modsCsv, recipesCsv] = CONTENT_FILES.map((f) => texts[f]);
+  const [itemsCsv, lootCsv, locationsJson, effectsCsv, enemiesCsv, modulesCsv, levelsCsv, weaponsCsv, ammoCsv, armorCsv, grenadesCsv, kitCsv, notesCsv, modsCsv, recipesCsv, questsJson] = CONTENT_FILES.map((f) => texts[f]);
   const catalog = buildCatalog(loadCsvTable(itemsCsv, ITEM_SCHEMA, 'items.csv'));
   const lootRows = loadCsvTable(lootCsv, LOOT_WEIGHTS_SCHEMA, 'loot_weights.csv');
   const loot = buildLootTables(lootRows, catalog);
@@ -66,5 +68,6 @@ export function buildContent(texts) {
   const notes = loadCsvTable(notesCsv, NOTE_SCHEMA, 'notes.csv'); // рукописні примітки (ІНТ-03)
   const mods = buildMods(loadCsvTable(modsCsv, MOD_SCHEMA, 'mods.csv'), catalog); // обвіс (B32)
   const recipes = buildRecipes(loadCsvTable(recipesCsv, RECIPE_SCHEMA, 'recipes.csv'), catalog); // крафт (B32)
-  return { catalog, loot, locations, effects, enemies, shelter, combat, startKit, notes, mods, recipes };
+  const quests = buildQuests(parseJson(questsJson, 'quests.json'), catalog, locations); // ключові квести (B34)
+  return { catalog, loot, locations, effects, enemies, shelter, combat, startKit, notes, mods, recipes, quests };
 }

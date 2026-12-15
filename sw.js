@@ -9,7 +9,7 @@
 //    (це перевіряє тест), інакше гравці не отримають нову версію;
 // 2) кожен новий файл гри треба додати в FILES (це теж перевіряє тест).
 
-const CACHE_VERSION = '0.0.46';
+const CACHE_VERSION = '0.0.47';
 const CACHE_NAME = `signal-rpg-${CACHE_VERSION}`;
 
 const FILES = [
@@ -77,9 +77,11 @@ const FILES = [
   './logic/levels.js',
   './logic/stats.js',
   './logic/workshop.js',
+  './logic/quests.js',
   './ui/workshop-ui.js',
   './content/mods.csv',
   './content/recipes.csv',
+  './content/quests.json',
   './ui/parts.js',
   './logic/time.js',
   './fonts/plex-sans-cyrillic.woff2',

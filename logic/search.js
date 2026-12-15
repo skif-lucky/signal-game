@@ -22,6 +22,7 @@ import { addItem, dropItem } from './inventory.js';
 import { zoneAt } from './raid.js';
 import { rollSpotted } from './evade.js';
 import { gainFor } from './stats.js';
+import { questFinds } from './quests.js';
 
 // ---------- Таблиця ворогів (content/enemies.csv) ----------
 
@@ -174,6 +175,8 @@ export function searchZone(state, ctx) {
   const next = cloneState(state);
   const rng = restoreRng(next.rng);
   const items = withCondition(rng, ctx.catalog, rollZoneLoot(rng, ctx.loot, location.lootType, zone.danger));
+  // Предмет квесту, який треба знайти саме тут (B34).
+  items.push(...questFinds(state, ctx.quests, location.id, zone.id));
   const foes = rollEnemies(rng, ctx.enemies, location.id, zone.danger);
   next.raid.searched.push(key);
   // Викладене тут раніше гравцем не зникає — знахідки додаються до нього.
@@ -187,6 +190,7 @@ export function searchZone(state, ctx) {
 
   const t = passTime(next, SEARCH_MINUTES, ctx);
   const events = [items.length > 0 ? 'found' : 'nothingFound'];
+  if (questFinds(state, ctx.quests, location.id, zone.id).length > 0) events.push('questFind');
   if (foes.length > 0) events.push('enemies');
   return { ok: true, state: t.state, events: [...events, ...t.events] };
 }
