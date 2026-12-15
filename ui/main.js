@@ -5,7 +5,9 @@
 // 1) вибір гри — 3 слоти збереження, імпорт у слот (B06, B10);
 // 2) укриття — стан персонажа, модулі й покращення, вибір локації, експорт (B10, B13, B16);
 // 3) вилазка — сітка локації, кроки, режим, переходи, повернення (B13);
-// 4) бій — ціль, напрямок пострілу, ухилення, підійти, змінити зброю (B17).
+// 4) бій — ціль, напрямок пострілу, ухилення, підійти, змінити зброю (B17);
+// 5) інвентар — спорядження, пояс, рюкзак, контейнер, склад (B28, ui/inventory-ui.js).
+// Нижня панель (ІНТ-04): Укриття/Локація · Інвентар; у бою панелі немає.
 // Повні екрани з макета (нижня панель тощо) — у завданнях інтерфейсу.
 
 import { buildInfo } from '../logic/version.js';
@@ -44,6 +46,7 @@ import { registerServiceWorker } from './pwa.js';
 import { openStorage } from './storage.js';
 import { el, button, formatDate } from './dom.js';
 import { renderExportPanel, renderImportPanel } from './transfer-ui.js';
+import { renderInventory, resetInventorySelection } from './inventory-ui.js';
 
 const app = document.getElementById('app');
 const versionEl = document.getElementById('build-info');
@@ -56,6 +59,7 @@ let current = null;
 let message = warning; // повідомлення для гравця (помилка збереження тощо)
 let importSlot = null; // у який слот зараз відкрито імпорт
 let content = null; // довідники з папки content/ (завантажуються на старті)
+let screen = 'main'; // 'main' — укриття або вилазка; 'inventory' — інвентар
 
 const nowIso = () => new Date().toISOString();
 
@@ -147,6 +151,7 @@ function confirmRestore(slot) {
 }
 
 function startNewGame(slot) {
+  screen = 'main';
   const fresh = createNewState({ seed: newSeed(), now: nowIso() });
   const state = refreshUnlocks(fresh, content.locations).state; // стартові локації
   const r = saveToSlot(storage, slot, state, nowIso());
@@ -162,6 +167,7 @@ function startNewGame(slot) {
 }
 
 function continueGame(slot) {
+  screen = 'main';
   const loaded = loadFromSlot(storage, slot);
   if (!loaded.state) {
     message = loaded.error ?? 'Слот порожній';
@@ -241,8 +247,46 @@ function renderModules() {
   return box;
 }
 
+// Нижня панель (ІНТ-04). У бою й після смерті її немає.
+function navBar() {
+  if (current.raid?.combat || isDead(current)) return;
+  const bar = el('nav', 'tabbar');
+  const tab = (label, name) => {
+    const b = button(label, () => {
+      if (screen === name) return;
+      screen = name;
+      resetInventorySelection();
+      message = null;
+      renderGame();
+      window.scrollTo(0, 0);
+    }, screen === name ? 'tab active' : 'tab');
+    bar.append(b);
+  };
+  tab(current.raid ? 'Локація' : 'Укриття', 'main');
+  tab('Інвентар', 'inventory');
+  app.append(bar);
+}
+
+function renderInventoryScreen() {
+  app.replaceChildren();
+  app.append(el('p', 'label', current.raid ? `ВИЛАЗКА · ${content.locations[current.raid.location].name.toUpperCase()}` : `УКРИТТЯ · СЛОТ ${getActiveSlot(storage)}`));
+  showMessage(app);
+  const card = el('div', 'card');
+  statusLines(card);
+  app.append(card);
+  renderInventory(app, {
+    state: current, content, doAction, gameCtx: ctx(), rerender: renderGame,
+  });
+  navBar();
+}
+
 function renderGame() {
   clearInterval(healingTimer);
+  if (screen === 'inventory' && (current.raid?.combat || isDead(current))) screen = 'main';
+  if (screen === 'inventory') {
+    renderInventoryScreen();
+    return;
+  }
   if (current.raid) {
     renderRaid();
     return;
@@ -260,6 +304,7 @@ function renderGame() {
     }, 30000);
   }
   app.replaceChildren();
+  navBar();
   app.append(el('p', 'label', `УКРИТТЯ · СЛОТ ${getActiveSlot(storage)}`));
   showMessage(app);
 
@@ -304,7 +349,7 @@ function renderGame() {
     app.append(el('p', 'notice', 'Давно не робили копію гри. Збережіть її у файл або код — це 10 секунд.'));
   }
   renderExportPanel(app, { state: current, slot, storage });
-  app.append(button('До вибору гри', () => { current = null; message = null; importSlot = null; renderSlots(); }, 'btn btn-ghost'));
+  app.append(button('До вибору гри', () => { screen = 'main'; current = null; message = null; importSlot = null; renderSlots(); }, 'btn btn-ghost'));
 }
 
 // ---------- Екран 3: вилазка ----------
@@ -315,6 +360,7 @@ function renderRaid() {
   const raid = current.raid;
   const loc = content.locations[raid.location];
   app.replaceChildren();
+  navBar();
   app.append(el('p', 'label', `ВИЛАЗКА · ${loc.name.toUpperCase()}`));
   showMessage(app);
 

@@ -135,3 +135,23 @@ details.module .btn, details.module button { margin-top: 8px; }
 .cell.death-mark { color: #e05a4f; font-weight: 700; }
 .btn.btn-go { display: block; width: 100%; margin-top: 8px; font-size: 1.05em; }
 .btn.btn-go:disabled { opacity: 0.45; }
+
+/* Нижня панель (ІНТ-04) */
+body { padding-bottom: 72px; }
+.tabbar {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 10;
+  display: flex; gap: 4px; padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
+  background: var(--surface); border-top: 1px solid var(--line);
+}
+.tab {
+  flex: 1; padding: 10px 4px; border: 0; border-radius: 6px;
+  background: transparent; color: var(--muted); font: inherit; font-size: 14px;
+}
+.tab.active { color: var(--accent); background: var(--bg); }
+
+/* Інвентар */
+.inv-row { display: flex; justify-content: space-between; gap: 8px; padding: 9px 6px; border-top: 1px solid var(--line); }
+.inv-row.tap { cursor: pointer; }
+.inv-row.selected { background: var(--bg); border-left: 3px solid var(--accent); }
+.inv-actions { padding: 8px 6px 12px; display: flex; flex-direction: column; gap: 8px; background: var(--bg); }
+.row.wrap { flex-wrap: wrap; }

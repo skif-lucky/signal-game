@@ -400,3 +400,38 @@ export function countItem(state, id, places = CARRIED) {
   }
   return total;
 }
+
+// Викинути предмет (або частину стопки). Холодну зброю викинути не можна (БІЙ-02а).
+// from = { place, index }. Повертає { ok, state } або { ok: false, error }.
+export function dropItem(state, from, qty) {
+  if (!PLACES.includes(from?.place)) return fail(`Невідоме місце «${from?.place}»`);
+  if (from.place === 'stash' && inRaid(state)) return fail('Склад доступний лише в укритті');
+  if (from.place === 'equipment' && from.index === 'melee') return fail('Холодна зброя завжди з вами');
+  const next = cloneState(state);
+  const taken = takeFrom(next, from, qty);
+  if (taken.error) return fail(taken.error);
+  return { ok: true, state: next };
+}
+
+// Покласти все з рюкзака на склад (лише в укритті). Що не влізло — лишається в рюкзаку.
+// Повертає { ok, state, moved, left, note }.
+export function backpackToStash(state, catalog) {
+  if (inRaid(state)) return fail('Склад доступний лише в укритті');
+  if (state.inventory.backpack.length === 0) return fail('Рюкзак порожній');
+  let current = state;
+  let moved = 0;
+  let index = 0;
+  let note = null;
+  while (index < current.inventory.backpack.length) {
+    const r = moveItem(current, catalog, { from: { place: 'backpack', index }, to: { place: 'stash' } });
+    if (r.ok) {
+      current = r.state;
+      moved += 1;
+    } else {
+      note = note ?? r.error;
+      index += 1; // цей предмет не влазить — лишаємо й пробуємо наступний
+    }
+  }
+  if (moved === 0) return fail(note ?? 'Нічого не вдалося перекласти');
+  return { ok: true, state: current, moved, left: current.inventory.backpack.length, note };
+}
