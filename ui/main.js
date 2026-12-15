@@ -382,7 +382,7 @@ function renderRaid() {
       if (e.hint) foes.append(el('p', 'muted small', e.hint));
     }
     const row = el('div', 'row');
-    row.append(button('Бій', () => { fightChoice = { target: 0, dodge: 'center' }; doAction((s) => startFight(s, ctx())); }));
+    row.append(button('Бій', () => { fightChoice = { target: 0, dodge: 'center', part: 'torso' }; doAction((s) => startFight(s, ctx())); }));
     row.append(button('Відступити', () => doAction((s) => retreat(s, ctx())), 'btn btn-ghost'));
     foes.append(row);
     foes.append(el('p', 'muted small', '📝 Відступ поки без втрат; ціна втечі — у наступних завданнях.'));
