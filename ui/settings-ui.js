@@ -5,7 +5,7 @@ import { el, button } from './dom.js';
 import { SETTINGS_KEY, TEXT_SIZES, parseSettings, normalizeSettings } from '../logic/settings.js';
 import { GAME_VERSION } from '../logic/version.js';
 import { renderExportPanel } from './transfer-ui.js';
-import { checkForUpdate } from './pwa.js';
+import { checkForUpdate, forceUpdate } from './pwa.js';
 
 export function loadSettings(storage) {
   return parseSettings(storage.getItem(SETTINGS_KEY));
@@ -22,7 +22,7 @@ export function applySettings(settings) {
   document.body.classList.toggle('text-large', settings.textSize === 'large');
 }
 
-let updateText = null; // результат перевірки оновлення
+let updateResult = null; // результат перевірки оновлення: { text, stuck }
 
 // ctx = { state, slot, storage, rerender, toSlots }
 export function renderSettings(app, ctx) {
@@ -69,17 +69,22 @@ export function renderSettings(app, ctx) {
     upd.disabled = true;
     upd.textContent = 'Перевіряємо…';
     try {
-      updateText = await checkForUpdate();
+      updateResult = await checkForUpdate(GAME_VERSION);
     } catch {
-      updateText = 'Не вдалося перевірити. Можливо, немає інтернету.';
+      updateResult = { text: 'Не вдалося перевірити. Можливо, немає інтернету.', stuck: true };
     }
     ctx.rerender();
   }, 'btn btn-ghost');
   about.append(upd);
-  if (updateText) about.append(el('p', 'notice', updateText));
+  if (updateResult) about.append(el('p', 'notice', updateResult.text));
+  // Якщо звичайне оновлення не допомагає — примусове. Ігри й налаштування не зачіпає.
+  if (updateResult?.stuck) {
+    about.append(button('Примусово оновити', () => { forceUpdate(); }));
+    about.append(el('p', 'muted small', 'Гра заново завантажить свої файли з інтернету. Збереження й налаштування лишаться.'));
+  }
   app.append(about);
 }
 
 export function resetSettingsScreen() {
-  updateText = null;
+  updateResult = null;
 }

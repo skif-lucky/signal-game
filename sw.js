@@ -9,7 +9,7 @@
 //    (це перевіряє тест), інакше гравці не отримають нову версію;
 // 2) кожен новий файл гри треба додати в FILES (це теж перевіряє тест).
 
-const CACHE_VERSION = '0.0.34';
+const CACHE_VERSION = '0.0.35';
 const CACHE_NAME = `signal-rpg-${CACHE_VERSION}`;
 
 const FILES = [
@@ -92,7 +92,9 @@ self.addEventListener('activate', (event) => {
 // Запити: спершу кеш, якщо файлу там немає — мережа.
 self.addEventListener('fetch', (event) => {
   const request = event.request;
-  if (request.method !== 'GET' || new URL(request.url).origin !== self.location.origin) return;
+  const url = new URL(request.url);
+  if (request.method !== 'GET' || url.origin !== self.location.origin) return;
+  if (url.searchParams.has('fresh')) return; // перевірка версії — завжди з мережі
   event.respondWith(
     caches.match(request, { ignoreSearch: true }).then((cached) => cached || fetch(request)),
   );
