@@ -1,0 +1,28 @@
+id;name;category;weight;stack;slot;belt;backpackSlots;maxCondition;note
+pistol_9;Пістолет 9 мм;weapon;0,8;1;weapon;ні;;100;📝 чернетка ваги
+smg_9;Пістолет-кулемет 9 мм;weapon;2,5;1;weapon;ні;;100;
+shotgun_12;Дробовик 12 кал.;weapon;3,4;1;weapon;ні;;100;
+rifle_545;Автомат 5.45;weapon;3,3;1;weapon;ні;;100;
+knife_bayonet;Штиковий ніж;melee;0,3;1;melee;ні;;;Холодна зброя не зношується 📝
+axe;Сокира;melee;1,2;1;melee;ні;;;
+ammo_9;Патрон 9 мм;ammo;0,01;60;;ні;;;
+ammo_9_plus;Патрон 9 мм посилений;ammo;0,01;60;;ні;;;
+ammo_12;Патрон 12 кал. (дріб);ammo;0,05;20;;ні;;;
+ammo_545;Патрон 5.45;ammo;0,01;60;;ні;;;
+ammo_545_exp;Патрон 5.45 експансивний;ammo;0,01;60;;ні;;;
+vest_light;Легкий бронежилет;armor;4;1;armor;ні;;100;
+helmet_basic;Каска;helmet;1,2;1;helmet;ні;;100;
+backpack_small;Малий рюкзак;backpack;0,6;1;backpack;ні;8;;
+backpack_tourist;Туристичний рюкзак;backpack;1,4;1;backpack;ні;14;;
+headphones_active;Активні навушники;headphones;0,4;1;headphones;ні;;;
+respirator;Респіратор;radiation;0,3;1;radiation;ні;;;
+bandage;Бинт;medical;0,05;10;;так;;;
+medkit;Аптечка;medical;0,4;3;;так;;;
+painkiller;Знеболювальне;medical;0,05;10;;так;;;
+grenade_frag;Осколкова граната;grenade;0,6;3;;так;;;
+grenade_stun;Оглушувальна граната;grenade;0,5;3;;так;;;
+grenade_smoke;Димова граната;grenade;0,5;3;;так;;;
+canned_food;Консерва;food;0,4;5;;ні;;;
+water_bottle;Пляшка води;water;0,5;5;;ні;;;
+scrap_metal;Металобрухт;material;0,5;20;;ні;;;
+gunpowder_green;Порох (зелений);material;0,1;20;;ні;;;
