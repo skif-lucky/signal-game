@@ -8,6 +8,7 @@ import { LOOT_WEIGHTS_SCHEMA, buildLootTables } from '../logic/loot.js';
 import { buildLocations } from '../logic/raid.js';
 import { ITEM_EFFECT_SCHEMA } from '../logic/traumas.js';
 import { ENEMY_SCHEMA, buildEnemies } from '../logic/search.js';
+import { MODULE_SCHEMA, LEVEL_SCHEMA, buildShelter } from '../logic/shelter.js';
 
 async function fetchText(path) {
   const response = await fetch(path);
@@ -15,14 +16,16 @@ async function fetchText(path) {
   return response.text();
 }
 
-// Повертає { catalog, loot, locations, effects, enemies }.
+// Повертає { catalog, loot, locations, effects, enemies, shelter }.
 export async function loadContent() {
-  const [itemsCsv, lootCsv, locationsJson, effectsCsv, enemiesCsv] = await Promise.all([
+  const [itemsCsv, lootCsv, locationsJson, effectsCsv, enemiesCsv, modulesCsv, levelsCsv] = await Promise.all([
     fetchText('content/items.csv'),
     fetchText('content/loot_weights.csv'),
     fetchText('content/locations.json'),
     fetchText('content/item_effects.csv'),
     fetchText('content/enemies.csv'),
+    fetchText('content/shelter_modules.csv'),
+    fetchText('content/shelter_levels.csv'),
   ]);
   const catalog = buildCatalog(loadCsvTable(itemsCsv, ITEM_SCHEMA, 'items.csv'));
   const lootRows = loadCsvTable(lootCsv, LOOT_WEIGHTS_SCHEMA, 'loot_weights.csv');
@@ -34,5 +37,10 @@ export async function loadContent() {
   const effects = Object.fromEntries(effectRows.map((r) => [r.id, r]));
   // У першій версії гри — лише вороги з позначкою mvp (SPEC MVP-01).
   const enemies = buildEnemies(loadCsvTable(enemiesCsv, ENEMY_SCHEMA, 'enemies.csv'), { mvpOnly: true });
-  return { catalog, loot, locations, effects, enemies };
+  const shelter = buildShelter(
+    loadCsvTable(modulesCsv, MODULE_SCHEMA, 'shelter_modules.csv'),
+    loadCsvTable(levelsCsv, LEVEL_SCHEMA, 'shelter_levels.csv'),
+    catalog,
+  );
+  return { catalog, loot, locations, effects, enemies, shelter };
 }

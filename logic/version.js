@@ -2,7 +2,7 @@
 // Цей файл — найпростіший модуль логіки, щоб перевірити, що каркас працює.
 
 export const GAME_TITLE = 'Сигнал';
-export const GAME_VERSION = '0.0.13';
+export const GAME_VERSION = '0.0.14';
 
 // Повертає короткий опис збірки, який показує стартова сторінка.
 export function buildInfo() {

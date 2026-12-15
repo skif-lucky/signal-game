@@ -1,0 +1,15 @@
+id;name;noPower;maxLevel;mvp;note
+general;Загальний стан;works;4;так;
+generator;Генератор;works;4;так;
+lighting;Освітлення;disabled;4;так;
+ventilation;Вентиляція;reduced;4;так;
+water_collector;Водозбірник;reduced;4;ні;
+heating;Опалення;reduced;4;ні;
+kitchen;Кухня;reduced;4;ні;
+storage;Склад;works;4;так;
+workbench;Верстак;reduced;4;так;
+medbay;Медпункт;reduced;4;так;
+rest_area;Зона відпочинку;disabled;4;ні;
+library;Бібліотека;disabled;2;ні;
+shooting_range;Стрільбище;disabled;2;ні;
+gym;Тренажерний зал;disabled;2;ні;

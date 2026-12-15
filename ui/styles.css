@@ -120,3 +120,8 @@ input[type='file'] { color: var(--muted); font: inherit; font-size: 14px; }
 .cell.zone-medium { color: var(--accent); }
 .cell.zone-danger { color: var(--danger); }
 .cell:disabled { cursor: default; }
+
+/* Модулі укриття: розгортаються торканням */
+details.module { padding: 6px 0; border-top: 1px solid rgba(255, 255, 255, 0.06); }
+details.module summary { cursor: pointer; padding: 4px 0; }
+details.module .btn, details.module button { margin-top: 8px; }

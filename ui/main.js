@@ -3,7 +3,7 @@
 //
 // Екрани зараз:
 // 1) вибір гри — 3 слоти збереження, імпорт у слот (B06, B10);
-// 2) укриття — стан персонажа, вибір локації, експорт (B10, B13);
+// 2) укриття — стан персонажа, модулі й покращення, вибір локації, експорт (B10, B13, B16);
 // 3) вилазка — сітка локації, кроки, режим, переходи, повернення (B13).
 // Повні екрани з макета (нижня панель тощо) — у завданнях інтерфейсу.
 
@@ -26,6 +26,9 @@ import {
   zoneAt, linkAt, isRevealed, isAdjacent, cellName, previewStep, DANGER_NAMES,
 } from '../logic/raid.js';
 import { loadContent } from './content-loader.js';
+import {
+  moduleLevel, upgradeInfo, startUpgrade, completeUpgrades, upgradeMinutesLeft,
+} from '../logic/shelter.js';
 import {
   searchZone, takeLoot, retreat, lootHere, isSearched, SEARCH_MINUTES,
 } from '../logic/search.js';
@@ -190,6 +193,46 @@ function checkShelterHealing() {
     : 'Кровотеча зупинилася.';
 }
 
+// Покращення модулів теж ідуть у реальному часі (ЧАС-01).
+function checkUpgrades() {
+  if (!current) return;
+  const r = completeUpgrades(current, nowIso());
+  if (r.events.length === 0) return;
+  const saved = autosave(storage, r.state, nowIso());
+  current = saved.ok ? saved.state : r.state;
+  message = 'Покращення завершено.';
+}
+
+// Модулі укриття (SPEC УКР-01…04). У першій версії — лише модулі з позначкою mvp.
+function renderModules() {
+  const box = el('div', 'card slot');
+  box.append(el('p', 'label', 'МОДУЛІ УКРИТТЯ'));
+  const now = nowIso();
+  for (const module of Object.values(content.shelter.modules).filter((m) => m.mvp)) {
+    const level = moduleLevel(current, module.id);
+    const item = el('details', 'module');
+    const running = current.shelter.upgrades.find((u) => u.module === module.id);
+    const status = running
+      ? `→ ${running.toLevel}, ще ${formatDuration(upgradeMinutesLeft(running, now))}`
+      : `${level}/${module.maxLevel}`;
+    item.append(el('summary', null, `${module.name} · ${status}`));
+    const info = upgradeInfo(current, content.shelter, module.id, content.catalog);
+    if (!info.data) {
+      item.append(el('p', 'muted small', info.reason));
+    } else {
+      item.append(el('p', 'small', `Рівень ${info.level}: ${info.data.effect}`));
+      item.append(el('p', 'muted small', info.data.minutes === 0 ? 'Час: одразу' : `Час: ${formatDuration(info.data.minutes)} реального часу`));
+      for (const c of info.checks) item.append(el('p', c.ok ? 'small' : 'danger small', `${c.ok ? '✓' : '✗'} ${c.text}`));
+      if (!info.ok) item.append(el('p', 'muted small', info.reason));
+      const go = button('Покращити', () => doAction((s) => startUpgrade(s, content.shelter, module.id, content.catalog, nowIso())));
+      go.disabled = !info.ok;
+      item.append(go);
+    }
+    box.append(item);
+  }
+  return box;
+}
+
 function renderGame() {
   clearInterval(healingTimer);
   if (current.raid) {
@@ -197,12 +240,15 @@ function renderGame() {
     return;
   }
   checkShelterHealing();
-  if (current.player.traumas.some((t) => t.healsAt)) {
+  checkUpgrades();
+  if (current.player.traumas.some((t) => t.healsAt) || current.shelter.upgrades.length > 0) {
     healingTimer = setInterval(() => {
       if (!current || current.raid) return;
       const before = current.player.traumas.length;
+      const upgrades = current.shelter.upgrades.length;
       checkShelterHealing();
-      if (current.player.traumas.length !== before) renderGame();
+      checkUpgrades();
+      if (current.player.traumas.length !== before || current.shelter.upgrades.length !== upgrades) renderGame();
     }, 30000);
   }
   app.replaceChildren();
@@ -214,6 +260,7 @@ function renderGame() {
   statusLines(card);
   card.append(el('p', 'muted small', 'В укритті ігровий час стоїть.'));
   app.append(card);
+  app.append(renderModules());
 
   // Вибір локації (SPEC КРТ-03, КРТ-07).
   const map = el('div', 'card slot');
@@ -369,6 +416,8 @@ function renderRaid() {
 const EVENT_TEXT = {
   night: 'Настала ніч. Видимість гірша.',
   day: 'Світає.',
+  upgradeStarted: 'Покращення почалося. Воно йде і тоді, коли гра закрита.',
+  upgradeDone: 'Покращення завершено.',
   season: 'Змінилася пора року.',
   hunger: 'Ви зголодніли: точність гірша.',
   thirst: 'Хочеться пити: точність гірша.',

@@ -93,10 +93,10 @@ export const OVERLOAD_FACTOR = 1.3;
 // Захищений контейнер на старті: 3 слоти, 📝 3 кг (ІНВ-07).
 export const CONTAINER_BASE_SLOTS = 3;
 export const CONTAINER_BASE_KG = 3;
-// Склад в укритті: 📝 30 слотів + 10 за кожен рівень модуля «Склад» (ІНВ-08).
-// Точні числа візьмемо з таблиці «Модулі укриття», коли підключимо укриття.
-export const STASH_BASE_SLOTS = 30;
-export const STASH_SLOTS_PER_LEVEL = 10;
+// Склад в укритті (ІНВ-08, таблиця «Модулі укриття»): «Склад» 1 — 100 слотів
+// (є на старті), кожен наступний рівень — +50. Тест звіряє ці числа з таблицею.
+export const STASH_BASE_SLOTS = 100;
+export const STASH_SLOTS_PER_LEVEL = 50;
 // Стартове значення базової характеристики (ПРС-09).
 const START_CHARACTERISTIC = 5;
 
@@ -124,8 +124,8 @@ export function containerLimits(state) {
 }
 
 export function stashSlotCount(state) {
-  const level = state.shelter.modules.storage ?? 0;
-  return STASH_BASE_SLOTS + STASH_SLOTS_PER_LEVEL * level;
+  const level = Math.max(1, state.shelter.modules.storage ?? 1);
+  return STASH_BASE_SLOTS + STASH_SLOTS_PER_LEVEL * (level - 1);
 }
 
 // ---------- Вага ----------
