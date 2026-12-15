@@ -22,6 +22,7 @@
 //
 // Стан бою — у state.raid.combat (поки бій іде, лікувати травми не можна, ПРС-04).
 
+import { WEAPON_SKILL } from './character.js';
 import { cloneState } from './state.js';
 import { restoreRng } from './rng.js';
 import { ContentError } from './content.js';
@@ -627,7 +628,7 @@ export function burstSize(weapon, item) {
 export function skillLevel(state, weapon) {
   const p = state.player;
   const accuracy = (p.characteristics?.accuracy ?? START_ACCURACY) - START_ACCURACY;
-  const mastery = p.skills?.[`weapon_${weapon.class}`] ?? 0;
+  const mastery = p.skills?.[WEAPON_SKILL[weapon.class]] ?? 0; // пістолети й СМГ — одна навичка
   return round2(Math.max(0, Math.min(1, accuracy * SKILL_PER_POINT + mastery * SKILL_PER_POINT)));
 }
 

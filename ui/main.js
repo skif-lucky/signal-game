@@ -19,13 +19,13 @@ import {
   getBeforeImport, restoreBeforeImport, getExportInfo,
 } from '../logic/saves.js';
 import { exportReminderDue } from '../logic/transfer.js';
-import { previewTime, describeTime, formatDuration } from '../logic/time.js';
+import { describeTime, formatDuration } from '../logic/time.js';
 import { describeStatus } from '../logic/status.js';
 import {
   TRAUMA_NAMES, painkillerActive, startShelterHealing, applyShelterHealing, shelterHealingLeft,
 } from '../logic/traumas.js';
 import {
-  startRaid, move, setMode, travelLink, returnHome, canReturnHome, refreshUnlocks, lockReason,
+  move, setMode, travelLink, returnHome, canReturnHome, refreshUnlocks,
   zoneAt, linkAt, isRevealed, isAdjacent, cellName, previewStep, DANGER_NAMES,
 } from '../logic/raid.js';
 import { loadContent } from './content-loader.js';
@@ -46,6 +46,8 @@ import { registerServiceWorker } from './pwa.js';
 import { openStorage } from './storage.js';
 import { el, button, formatDate } from './dom.js';
 import { renderExportPanel, renderImportPanel } from './transfer-ui.js';
+import { renderCityMap, resetMapSelection } from './map-ui.js';
+import { renderCharacter } from './character-ui.js';
 import { renderInventory, resetInventorySelection } from './inventory-ui.js';
 import { giveStartKit } from '../logic/start-kit.js';
 
@@ -61,7 +63,7 @@ let message = warning; // повідомлення для гравця (поми
 let importSlot = null; // у який слот зараз відкрито імпорт
 let content = null; // довідники з папки content/ (завантажуються на старті)
 let swapFor = null; // яку знахідку хочемо взяти замість речі з рюкзака (ІНВ-05)
-let screen = 'main'; // 'main' — укриття або вилазка; 'inventory' — інвентар
+let screen = 'main'; // 'main' — укриття або вилазка; 'map', 'inventory', 'character'
 
 const nowIso = () => new Date().toISOString();
 
@@ -259,15 +261,30 @@ function navBar() {
       if (screen === name) return;
       screen = name;
       resetInventorySelection();
+      resetMapSelection();
       message = null;
       renderGame();
       window.scrollTo(0, 0);
     }, screen === name ? 'tab active' : 'tab');
     bar.append(b);
   };
+  // ІНТ-04: в укритті — Укриття · Карта · Інвентар · Персонаж; у вилазці — без карти.
   tab(current.raid ? 'Локація' : 'Укриття', 'main');
+  if (!current.raid) tab('Карта', 'map');
   tab('Інвентар', 'inventory');
+  tab('Персонаж', 'character');
   app.append(bar);
+}
+
+// Екрани «Карта» і «Персонаж»: заголовок, повідомлення, вміст, панель.
+function renderTabScreen(name) {
+  app.replaceChildren();
+  app.append(el('p', 'label', current.raid ? `ВИЛАЗКА · ${content.locations[current.raid.location].name.toUpperCase()}` : `УКРИТТЯ · СЛОТ ${getActiveSlot(storage)}`));
+  showMessage(app);
+  const view = { state: current, content, doAction, gameCtx: ctx(), rerender: renderGame };
+  if (name === 'map') renderCityMap(app, view);
+  else renderCharacter(app, view);
+  navBar();
 }
 
 function renderInventoryScreen() {
@@ -285,9 +302,14 @@ function renderInventoryScreen() {
 
 function renderGame() {
   clearInterval(healingTimer);
-  if (screen === 'inventory' && (current.raid?.combat || isDead(current))) screen = 'main';
+  if (current.raid?.combat || isDead(current)) screen = 'main';
+  if (screen === 'map' && current.raid) screen = 'main'; // карта міста — лише з укриття
   if (screen === 'inventory') {
     renderInventoryScreen();
+    return;
+  }
+  if (screen === 'map' || screen === 'character') {
+    renderTabScreen(screen);
     return;
   }
   if (current.raid) {
@@ -331,24 +353,8 @@ function renderGame() {
   app.append(card);
   app.append(renderModules());
 
-  // Вибір локації (SPEC КРТ-03, КРТ-07).
-  const map = el('div', 'card slot');
-  map.append(el('p', 'label', 'ВИЛАЗКА'));
-  for (const loc of Object.values(content.locations)) {
-    const reason = lockReason(current, loc);
-    const row = el('div', 'row between');
-    const info = el('div');
-    info.append(el('p', null, loc.name));
-    info.append(el('p', 'muted small', reason
-      ? `Закрито: ${reason}`
-      : `Дорога ${formatDuration(loc.travelMinutes)} → ${previewTime({ ...current, raid: {} }, loc.travelMinutes).clockAfter}`));
-    row.append(info);
-    const go = button('Вийти', () => doAction((s) => startRaid(s, content.locations, loc.id, ctx())));
-    go.disabled = Boolean(reason);
-    row.append(go);
-    map.append(row);
-  }
-  app.append(map);
+  // Вилазка — з екрана «Карта» (SPEC КРТ-03, ІНТ-04).
+  app.append(button('Карта міста → вилазка', () => { screen = 'map'; message = null; renderGame(); window.scrollTo(0, 0); }));
 
   // Нагадування про експорт (ЗБР-06) і сам експорт.
   const slot = getActiveSlot(storage);
