@@ -1,0 +1,61 @@
+// Service worker — фоновий помічник браузера, завдяки якому гра
+// працює без інтернету (PLAN B05, SPEC ТЕХ-01).
+//
+// Як працює: під час першого відкриття він зберігає всі файли гри в
+// кеш браузера. Далі гра відкривається з кешу, навіть без мережі.
+//
+// ВАЖЛИВО при кожному оновленні гри:
+// 1) CACHE_VERSION має дорівнювати GAME_VERSION у logic/version.js
+//    (це перевіряє тест), інакше гравці не отримають нову версію;
+// 2) кожен новий файл гри треба додати в FILES (це теж перевіряє тест).
+
+const CACHE_VERSION = '0.0.1';
+const CACHE_NAME = `signal-rpg-${CACHE_VERSION}`;
+
+const FILES = [
+  './',
+  './index.html',
+  './manifest.webmanifest',
+  './icons/icon.svg',
+  './icons/icon-192.png',
+  './icons/icon-512.png',
+  './icons/icon-maskable-512.png',
+  './icons/apple-touch-icon.png',
+  './ui/styles.css',
+  './ui/main.js',
+  './ui/pwa.js',
+  './logic/version.js',
+  './logic/rng.js',
+  './logic/state.js',
+  './logic/content.js',
+];
+
+// Встановлення: зберегти всі файли в новий кеш.
+self.addEventListener('install', (event) => {
+  event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(FILES)));
+});
+
+// Активація: видалити кеші старих версій.
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches.keys()
+      .then((names) => Promise.all(
+        names.filter((n) => n.startsWith('signal-rpg-') && n !== CACHE_NAME).map((n) => caches.delete(n)),
+      ))
+      .then(() => self.clients.claim()),
+  );
+});
+
+// Запити: спершу кеш, якщо файлу там немає — мережа.
+self.addEventListener('fetch', (event) => {
+  const request = event.request;
+  if (request.method !== 'GET' || new URL(request.url).origin !== self.location.origin) return;
+  event.respondWith(
+    caches.match(request, { ignoreSearch: true }).then((cached) => cached || fetch(request)),
+  );
+});
+
+// Сторінка може попросити нову версію почати роботу одразу.
+self.addEventListener('message', (event) => {
+  if (event.data === 'skipWaiting') self.skipWaiting();
+});
