@@ -330,6 +330,7 @@ export function fightTurn(state, ctx, choice) {
 
   // 1. Вороги потай обирають, куди відійти й куди цілити (БІЙ-04).
   const plan = enemyIntents(rng, c.enemies.length);
+  surround(plan, c.enemies, ctx.enemies);
   // Оглушений ворог цього ходу нічого не робить і не ухиляється.
   const intents = plan.intents.map((it, i) => {
     const f = c.enemies[i];
@@ -511,6 +512,20 @@ export function enemyIntents(rng, count) {
   const intents = [];
   for (let i = 0; i < count; i++) intents.push({ pos: rng.pick(DIRECTIONS), aim: rng.pick(aims) });
   return { safe, intents };
+}
+
+// Зграя, що оточує (пси, БІЙ-19): перший пес цілить, куди сам обрав, кожен
+// наступний — в інший з двох небезпечних напрямків (безпечний лишається безпечним).
+export function surround(plan, foes, enemyDefs) {
+  const aims = DIRECTIONS.filter((d) => d !== plan.safe);
+  let next = null;
+  foes.forEach((f, i) => {
+    if (f.hp <= 0 || !enemyDefs[f.id]?.surround) return;
+    if (next === null) next = aims.indexOf(plan.intents[i].aim);
+    plan.intents[i].aim = aims[next];
+    next = 1 - next;
+  });
+  return plan;
 }
 
 // Шанс, що одна ворожа куля влучить у гравця: прицільна — повний;

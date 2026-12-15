@@ -47,6 +47,7 @@ export const ENEMY_SCHEMA = {
   biteDamage: { type: 'int', min: 1, optional: true }, // тварини: шкода укусу
   biteEffect: { type: 'enum', values: ['bleed', 'radiation'], optional: true }, // що ще робить укус
   small: { type: 'bool', optional: true, default: false }, // «дрібна тварина»: пачка не витрачається (БІЙ-01)
+  surround: { type: 'bool', optional: true, default: false }, // зграя оточує: атакують з різних напрямків
   mvp: { type: 'bool' }, // є в першій версії гри (SPEC MVP-01)
   note: { type: 'string', optional: true },
 };
