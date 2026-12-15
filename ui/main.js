@@ -13,7 +13,7 @@ import {
   listSlots, loadFromSlot, saveToSlot, deleteSlot,
   getActiveSlot, setActiveSlot, autosave,
 } from '../logic/saves.js';
-import { advanceMinutes, formatClock } from '../logic/time.js';
+import { advanceMinutes, previewTime, describeTime, formatDuration } from '../logic/time.js';
 import { registerServiceWorker } from './pwa.js';
 import { openStorage } from './storage.js';
 
@@ -140,14 +140,20 @@ function renderGame() {
   showMessage(app);
 
   const card = el('div', 'card');
-  card.append(el('p', 'big', `День ${current.time.day} · ${formatClock(current.time.minuteOfDay)}`));
+  card.append(el('p', 'big', describeTime(current)));
   card.append(el('p', 'muted', `Автозбереження: ${formatDate(current.lastSavedAt)}`));
   app.append(card);
 
   app.append(el('p', 'muted small',
-    'Тимчасовий екран для перевірки збережень. Натисніть кнопку кілька разів, ' +
-    'потім перезавантажте сторінку — час має лишитися.'));
-  app.append(button('Тестова дія: минає 1 година', () => doAction((s) => advanceMinutes(s, 60))));
+    'Тимчасовий екран для перевірки збережень і часу. Справжні вилазки — у наступних ' +
+    'завданнях; тестові кнопки пропускають час навіть в укритті.'));
+  for (const minutes of [60, 6 * 60, 24 * 60]) {
+    // Ціну дії показуємо до натискання (SPEC ЧАС-01): «+6 год → 14:00».
+    // Тут — без перевірки вилазки, тому рахуємо так, ніби гравець у вилазці.
+    const preview = previewTime({ ...current, raid: {} }, minutes);
+    const label = `Тест: +${formatDuration(minutes)} → ${preview.clockAfter}`;
+    app.append(button(label, () => doAction((s) => advanceMinutes(s, minutes)), 'btn btn-ghost'));
+  }
   app.append(button('До вибору гри', () => { current = null; message = null; renderSlots(); }, 'btn btn-ghost'));
 }
 
