@@ -58,3 +58,30 @@ p {
 }
 
 .accent { color: var(--accent); }
+
+/* Екран вибору гри й тимчасовий екран гри (B06). */
+#app { display: flex; flex-direction: column; gap: 12px; }
+.slot { display: flex; flex-direction: column; gap: 8px; }
+.row { display: flex; gap: 8px; flex-wrap: wrap; }
+.muted { color: var(--muted); }
+.small { font-size: 13px; }
+.big { font-size: 22px; font-weight: 600; }
+.danger { color: var(--danger); }
+.notice {
+  border-left: 3px solid var(--accent);
+  padding: 6px 10px;
+  background: var(--surface);
+}
+.btn {
+  min-height: 44px; /* зручно натискати пальцем */
+  padding: 10px 16px;
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  background: var(--accent);
+  color: #1E1F1D;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.btn-ghost { background: transparent; color: var(--text); border-color: var(--line); }
+.btn-danger { background: transparent; color: var(--danger); border-color: var(--danger); }
