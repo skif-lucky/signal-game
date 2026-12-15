@@ -34,7 +34,7 @@ import {
   searchZone, takeLoot, retreat, lootHere, isSearched, SEARCH_MINUTES,
 } from '../logic/search.js';
 import {
-  startFight, fightTurn, weaponInSlot, packsFor, DIRECTIONS, DIRECTION_NAMES, DODGE_NAMES, WEAPON_SLOTS,
+  startFight, fightTurn, weaponInSlot, canAimParts, packsFor, DIRECTIONS, DIRECTION_NAMES, DODGE_NAMES, WEAPON_SLOTS,
 } from '../logic/combat.js';
 import { carriedWeight, maxCarryWeight, backpackSlotCount } from '../logic/inventory.js';
 import { registerServiceWorker } from './pwa.js';
@@ -483,7 +483,7 @@ function doAction(action) {
 // ---------- Екран 4: бій (B17) ----------
 
 // Вибір гравця на цей хід: ціль і ухилення. Дія — кнопкою.
-let fightChoice = { target: 0, dodge: 'center' };
+let fightChoice = { target: 0, dodge: 'center', part: 'torso' };
 
 function renderFight() {
   const combat = current.raid.combat;
@@ -534,12 +534,24 @@ function renderFight() {
   }
   box.append(dodgeRow);
 
+  // Частина тіла (БІЙ-11): лише для одиночного пострілу або з прицілом.
+  const parts = !w.error && canAimParts(w.weapon, item);
+  if (!parts) fightChoice.part = 'torso';
+  if (parts) {
+    box.append(el('p', 'label', 'КУДИ ЦІЛИТИ'));
+    const partRow = el('div', 'row three');
+    for (const [p, label] of [['head', 'голова'], ['torso', 'тулуб'], ['legs', 'ноги']]) {
+      partRow.append(button(label, () => { fightChoice.part = p; renderGame(); }, p === fightChoice.part ? 'btn' : 'btn btn-ghost'));
+    }
+    box.append(partRow);
+  }
+
   // Основна дія.
   const turn = (choice) => doAction((s) => fightTurn(s, ctx(), { ...choice, dodge: fightChoice.dodge }));
   box.append(el('p', 'label', melee ? 'ВДАРИТИ' : 'СТРІЛЯТИ'));
   const shootRow = el('div', 'row three');
   for (const d of DIRECTIONS) {
-    shootRow.append(button(DIRECTION_NAMES[d], () => turn({ action: 'shoot', target: fightChoice.target, dir: d })));
+    shootRow.append(button(DIRECTION_NAMES[d], () => turn({ action: 'shoot', target: fightChoice.target, dir: d, part: fightChoice.part })));
   }
   box.append(shootRow);
 

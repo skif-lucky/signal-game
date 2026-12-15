@@ -13,7 +13,8 @@
 // Черги й дріб розлітаються за напрямками (spreadShots, B18).
 // Кілька ворогів (до 4 одночасно, решта підходить згодом) і безпечний напрямок:
 // за хід вороги разом ніколи не цілять в усі три боки (enemyIntents, B19).
-// Частини тіла — у B20, гранати — у B21.
+// Частини тіла (голова / тулуб / ноги) — для одиночного пострілу або зброї з прицілом (B20).
+// Гранати — у B21.
 //
 // Пачка патронів (БІЙ-01): на бій — одна пачка на кожну зброю, з якої
 // справді стріляли; списується при першому пострілі з неї. У бою лише з
@@ -24,7 +25,7 @@
 import { cloneState } from './state.js';
 import { restoreRng } from './rng.js';
 import { ContentError } from './content.js';
-import { MELEE_CLASSES, hitDamage, wearArmor, armorForPart, ammoFits } from './damage.js';
+import { MELEE_CLASSES, BODY_PARTS, BODY_PART_RULES, hitDamage, wearArmor, armorForPart, ammoFits } from './damage.js';
 import { isNight } from './time.js';
 import { changeStat, addRadiation, isDead } from './status.js';
 import { addTrauma, hasTrauma, painkillerActive, LEG_FRACTURE_STEP } from './traumas.js';
@@ -60,6 +61,10 @@ export const SKILL_PER_POINT = 0.02; // кожен пункт понад ста�
 // Кілька ворогів (БІЙ-15, 16):
 export const MAX_FIGHTERS = 4; // одночасно в бою; решта підходить, коли когось повалено
 export const SAFE_STRAY_FACTOR = 0.25; // розлітні кулі в безпечний напрямок — у 4 рази рідше
+// Частини тіла (БІЙ-11, 12):
+export const LEG_SLOW_CHANCE = 0.3; // влучання в ноги → шанс перелому: ворог повільніше наближається
+export const SLOWED_FACTOR = 0.5; // з перебитою ногою ворог проходить половину звичайного
+export const SCOPE_MOD_PREFIX = 'scope'; // обвіс-приціл: id починається з «scope» (⏳ обвіс — B32)
 export const ENEMY_ARMOR_CONDITION = 100; // стан броні ворога на початку бою
 
 const fail = (error) => ({ ok: false, error });
@@ -249,7 +254,10 @@ export function fightTurn(state, ctx, choice) {
     if (w.error) return fail(w.error);
     const melee = MELEE_CLASSES.includes(w.weapon.class);
     if (melee && foe.distance > MELEE_REACH) return fail('Задалеко для удару — спершу підійдіть');
-    attack = { ...w, melee, foe: choice.target };
+    const part = choice.part ?? 'torso';
+    if (!BODY_PARTS.includes(part)) return fail('Невідома частина тіла');
+    if (part !== 'torso' && !canAimParts(w.weapon, w.item)) return fail('Цією зброєю не вибрати частину тіла');
+    attack = { ...w, melee, part, foe: choice.target };
   } else if (choice.action === 'switch') {
     if (choice.slot === combat.slot) return fail('Ця зброя вже в руках');
     const w = weaponInSlot(state, data, choice.slot);
@@ -293,11 +301,17 @@ export function fightTurn(state, ctx, choice) {
       log.push(intent.pos === choice.dir ? `Промах: ${name} ${DIRECTION_NAMES[intent.pos]}.` : `${name} відходить ${DIRECTION_NAMES[intent.pos]} — повз.`);
     }
     let total = 0;
+    // Броня ворога закриває лише тулуб (⏳ шоломи ворогів — з повною таблицею ворогів).
+    const armor = attack.part === 'torso' ? (foe.armor ?? null) : null;
     for (let i = 0; i < hits && foe.hp > 0; i++) {
-      const h = hitDamage({ weapon: attack.weapon, ammo: attack.pack, armor: foe.armor ?? null });
+      const h = hitDamage({ weapon: attack.weapon, ammo: attack.pack, part: attack.part, armor });
       foe.hp = Math.max(0, foe.hp - h.damage);
       total += h.damage;
-      if (foe.armor && h.armorWear) foe.armor = wearArmor(foe.armor, h.armorWear);
+      if (armor && h.armorWear) foe.armor = wearArmor(foe.armor, h.armorWear);
+    }
+    if (hits > 0 && attack.part === 'legs' && foe.hp > 0 && !foe.slowed && rng.chance(LEG_SLOW_CHANCE)) {
+      foe.slowed = true;
+      log.push(`${name} кульгає — наближатиметься повільніше.`);
     }
     if (hits > 0) {
       const times = hits > 1 ? ` ×${hits}` : '';
@@ -340,7 +354,7 @@ function legFactor(state) {
 export function rollPlayerHits(rng, state, attack, foe, intent, dir, vis) {
   const { weapon, item, pack } = attack;
   const chance = hitChance({
-    accuracy: weapon.accuracy * (pack ? pack.accuracyMult : 1),
+    accuracy: weapon.accuracy * (pack ? pack.accuracyMult : 1) * BODY_PART_RULES[attack.part ?? 'torso'].hitMult,
     distance: foe.distance,
     range: weapon.range,
     visibility: vis,
@@ -362,6 +376,21 @@ export function rollPlayerHits(rng, state, attack, foe, intent, dir, vis) {
   const spread = spreadShots(n, dir, BURST_MAIN_SHARE + BURST_SKILL_SHARE * skill);
   const strayChance = round2(Math.min(1, chance * STRAY_ACCURACY * (1 + skill)));
   return countHits(rng, spread[intent.pos], guessed ? chance : strayChance);
+}
+
+// ---------- Частини тіла (БІЙ-11, 12) ----------
+
+// Вибір частини тіла — лише для одного пострілу за хід (пістолет, гвинтівки)
+// або для зброї з прицілом. Черга без прицілу, дріб і холодна зброя — лише тулуб.
+export function canAimParts(weapon, item) {
+  if (MELEE_CLASSES.includes(weapon.class)) return false;
+  const scope = (item?.mods ?? []).some((m) => m.startsWith(SCOPE_MOD_PREFIX));
+  return scope || (burstSize(weapon, item) === 1 && weapon.shots === 1);
+}
+
+// На скільки метрів ворог наближається за хід (з перебитою ногою — повільніше).
+function enemyStep(foe, meters) {
+  return Math.max(1, Math.round(meters * (foe.slowed ? SLOWED_FACTOR : 1)));
 }
 
 // ---------- Кілька ворогів і безпечний напрямок (БІЙ-15, 16) ----------
@@ -424,7 +453,7 @@ function enemyActs(rng, state, ctx, foe, intent, dodge, safe, vis, log) {
   let s = state;
   if (def.group === 'animals') {
     if (foe.distance > MELEE_REACH) {
-      foe.distance = Math.max(MELEE_REACH, foe.distance - (def.speed ?? ENEMY_APPROACH_METERS));
+      foe.distance = Math.max(MELEE_REACH, foe.distance - enemyStep(foe, def.speed ?? ENEMY_APPROACH_METERS));
       log.push(`${def.name} наближається (${foe.distance} м).`);
       return s;
     }
@@ -444,7 +473,7 @@ function enemyActs(rng, state, ctx, foe, intent, dodge, safe, vis, log) {
   }
   const weapon = data.weapons[foe.weapon];
   if (foe.distance > weapon.range) {
-    foe.distance = Math.max(MELEE_REACH, foe.distance - ENEMY_APPROACH_METERS);
+    foe.distance = Math.max(MELEE_REACH, foe.distance - enemyStep(foe, ENEMY_APPROACH_METERS));
     log.push(`${def.name} підходить (${foe.distance} м).`);
     return s;
   }
