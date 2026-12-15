@@ -4,7 +4,8 @@
 // Екрани зараз:
 // 1) вибір гри — 3 слоти збереження, імпорт у слот (B06, B10);
 // 2) укриття — стан персонажа, модулі й покращення, вибір локації, експорт (B10, B13, B16);
-// 3) вилазка — сітка локації, кроки, режим, переходи, повернення (B13).
+// 3) вилазка — сітка локації, кроки, режим, переходи, повернення (B13);
+// 4) бій — ціль, напрямок пострілу, ухилення, підійти, змінити зброю (B17).
 // Повні екрани з макета (нижня панель тощо) — у завданнях інтерфейсу.
 
 import { buildInfo } from '../logic/version.js';
@@ -32,6 +33,9 @@ import {
 import {
   searchZone, takeLoot, retreat, lootHere, isSearched, SEARCH_MINUTES,
 } from '../logic/search.js';
+import {
+  startFight, fightTurn, weaponInSlot, packsFor, DIRECTIONS, DIRECTION_NAMES, DODGE_NAMES, WEAPON_SLOTS,
+} from '../logic/combat.js';
 import { carriedWeight, maxCarryWeight, backpackSlotCount } from '../logic/inventory.js';
 import { registerServiceWorker } from './pwa.js';
 import { openStorage } from './storage.js';
@@ -306,6 +310,11 @@ function renderRaid() {
   statusLines(card);
   app.append(card);
 
+  if (raid.combat) {
+    renderFight();
+    return;
+  }
+
   // Сітка локації: відкриті клітинки, зони, гравець. Тиснеш на сусідню — крок.
   const [w, h] = loc.size;
   const grid = el('div', 'grid');
@@ -372,8 +381,11 @@ function renderRaid() {
       foes.append(el('p', null, `${e.name}${n > 1 ? ` ×${n}` : ''}`));
       if (e.hint) foes.append(el('p', 'muted small', e.hint));
     }
-    foes.append(el('p', 'muted small', 'Бою ще немає в грі. Поки що можна лише відступити.'));
-    foes.append(button('Відступити', () => doAction((s) => retreat(s, ctx())), 'btn btn-danger'));
+    const row = el('div', 'row');
+    row.append(button('Бій', () => { fightChoice = { target: 0, dodge: 'center' }; doAction((s) => startFight(s, ctx())); }));
+    row.append(button('Відступити', () => doAction((s) => retreat(s, ctx())), 'btn btn-ghost'));
+    foes.append(row);
+    foes.append(el('p', 'muted small', '📝 Відступ поки без втрат; ціна втечі — у наступних завданнях.'));
     app.append(foes);
     return;
   }
@@ -416,6 +428,9 @@ function renderRaid() {
 const EVENT_TEXT = {
   night: 'Настала ніч. Видимість гірша.',
   day: 'Світає.',
+  fightStarted: 'Бій почався.',
+  victory: 'Перемога.',
+  dead: 'Ви загинули.',
   upgradeStarted: 'Покращення почалося. Воно йде і тоді, коли гра закрита.',
   upgradeDone: 'Покращення завершено.',
   season: 'Змінилася пора року.',
@@ -437,6 +452,7 @@ const EVENT_TEXT = {
 
 const ctx = () => ({
   catalog: content.catalog, loot: content.loot, enemies: content.enemies, locations: content.locations,
+  combat: content.combat,
 });
 
 // Будь-яка значуща дія: логіка повертає { ok, state, events } або { ok: false, error },
@@ -458,8 +474,84 @@ function doAction(action) {
   const saved = autosave(storage, unlocked.state, nowIso());
   current = saved.ok ? saved.state : unlocked.state;
   if (r.note && !texts.length) texts.push(r.note);
+  // Бій закінчився перемогою — показуємо, як минув останній хід.
+  if ((r.events ?? []).includes('victory') && r.log) texts.unshift(...r.log);
   message = saved.ok ? (texts.join(' ') || null) : saved.error;
   renderGame();
+}
+
+// ---------- Екран 4: бій (B17) ----------
+
+// Вибір гравця на цей хід: ціль і ухилення. Дія — кнопкою.
+let fightChoice = { target: 0, dodge: 'center' };
+
+function renderFight() {
+  const combat = current.raid.combat;
+  const box = el('div', 'card slot');
+  box.append(el('p', 'label danger', `БІЙ · ХІД ${combat.turn}`));
+
+  if (combat.result === 'dead') {
+    for (const line of combat.log) box.append(el('p', 'small', line));
+    box.append(el('p', 'danger', 'Ви загинули. ⏳ Смерть і прокидання в укритті — завдання B27.'));
+    app.append(box);
+    return;
+  }
+
+  // Журнал минулого ходу.
+  if (combat.log.length > 0) {
+    const log = el('div', 'fight-log');
+    for (const line of combat.log) log.append(el('p', 'small', line));
+    box.append(log);
+  }
+
+  // Вороги: ціль обирається торканням.
+  const alive = combat.enemies.map((f, i) => ({ f, i })).filter(({ f }) => f.hp > 0);
+  if (!alive.some(({ i }) => i === fightChoice.target)) fightChoice.target = alive[0].i;
+  for (const { f, i } of alive) {
+    const e = content.enemies[f.id];
+    const chosen = i === fightChoice.target;
+    const b = button(`${chosen ? '◎ ' : ''}${e.name} · ХП ${f.hp}/${f.maxHp} · ${f.distance} м`,
+      () => { fightChoice.target = i; renderGame(); }, chosen ? 'btn target' : 'btn btn-ghost target');
+    box.append(b);
+  }
+  const hint = content.enemies[combat.enemies[fightChoice.target].id].hint;
+  if (hint) box.append(el('p', 'muted small', hint));
+
+  // Зброя в руках.
+  const w = weaponInSlot(current, content.combat, combat.slot);
+  const item = combat.slot === 'melee' ? (current.inventory.equipment.melee ?? { id: 'axe' }) : current.inventory.equipment[combat.slot];
+  const melee = !w.pack;
+  const packs = w.pack ? ` · пачок: ${packsFor(current, content.combat, w.weapon)}${combat.packs[combat.slot] ? ' (+ відкрита)' : ''}` : '';
+  box.append(el('p', null, `У руках: ${content.catalog[item.id].name}${packs}`));
+
+  // Ухилення.
+  box.append(el('p', 'label', 'УХИЛЕННЯ'));
+  const dodgeRow = el('div', 'row three');
+  for (const d of DIRECTIONS) {
+    dodgeRow.append(button(DODGE_NAMES[d], () => { fightChoice.dodge = d; renderGame(); },
+      d === fightChoice.dodge ? 'btn' : 'btn btn-ghost'));
+  }
+  box.append(dodgeRow);
+
+  // Основна дія.
+  const turn = (choice) => doAction((s) => fightTurn(s, ctx(), { ...choice, dodge: fightChoice.dodge }));
+  box.append(el('p', 'label', melee ? 'ВДАРИТИ' : 'СТРІЛЯТИ'));
+  const shootRow = el('div', 'row three');
+  for (const d of DIRECTIONS) {
+    shootRow.append(button(DIRECTION_NAMES[d], () => turn({ action: 'shoot', target: fightChoice.target, dir: d })));
+  }
+  box.append(shootRow);
+
+  const other = el('div', 'row');
+  other.append(button('Підійти', () => turn({ action: 'approach' }), 'btn btn-ghost'));
+  for (const slot of WEAPON_SLOTS) {
+    if (slot === combat.slot || weaponInSlot(current, content.combat, slot).error) continue;
+    const it = slot === 'melee' ? (current.inventory.equipment.melee ?? { id: 'axe' }) : current.inventory.equipment[slot];
+    other.append(button(`Взяти: ${content.catalog[it.id].name}`, () => turn({ action: 'switch', slot }), 'btn btn-ghost'));
+  }
+  box.append(other);
+  box.append(button('Відступити', () => doAction((s) => retreat(s, ctx())), 'btn btn-danger'));
+  app.append(box);
 }
 
 // ---------- Старт ----------

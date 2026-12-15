@@ -47,6 +47,7 @@ export const AMMO_SCHEMA = {
   penetration: { type: 'int', min: 0, max: 6 }, // клас пробиття, шкала 1–6
   accuracyMult: { type: 'number', min: 0 },
   bleedBonus: { type: 'number', min: 0, max: 1 }, // додатковий шанс кровотечі
+  packSize: { type: 'int', min: 1 }, // 📝 патронів у пачці: на бій іде одна пачка (БІЙ-01)
   note: { type: 'string', optional: true },
 };
 

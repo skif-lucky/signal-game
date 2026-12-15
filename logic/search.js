@@ -42,6 +42,11 @@ export const ENEMY_SCHEMA = {
   drops: { type: 'string', optional: true },
   xp: { type: 'int', min: 0 },
   hint: { type: 'string', optional: true },
+  // Бойові дані (B17, 📝): чим воює ворог.
+  weapons: { type: 'list', optional: true, default: [] }, // люди: id з weapons.csv, одна навмання
+  biteDamage: { type: 'int', min: 1, optional: true }, // тварини: шкода укусу
+  biteEffect: { type: 'enum', values: ['bleed', 'radiation'], optional: true }, // що ще робить укус
+  small: { type: 'bool', optional: true, default: false }, // «дрібна тварина»: пачка не витрачається (БІЙ-01)
   mvp: { type: 'bool' }, // є в першій версії гри (SPEC MVP-01)
   note: { type: 'string', optional: true },
 };
@@ -54,6 +59,9 @@ export function buildEnemies(rows, { mvpOnly = false } = {}) {
     if (e.groupMin > e.groupMax) problems.push(`enemies.csv: у «${e.id}» groupMin більше за groupMax`);
     if (e.armorMin > e.armorMax) problems.push(`enemies.csv: у «${e.id}» armorMin більше за armorMax`);
     if (e.joins && !all[e.joins]) problems.push(`enemies.csv: «${e.id}» приєднується до невідомого «${e.joins}»`);
+    // Бойові дані потрібні лише ворогам першої версії: для решти ще немає зброї в таблицях.
+    if (e.mvp && e.group === 'animals' && !e.biteDamage) problems.push(`enemies.csv: у тварини «${e.id}» не вказано biteDamage`);
+    if (e.mvp && e.group !== 'animals' && e.weapons.length === 0) problems.push(`enemies.csv: у «${e.id}» не вказано weapons`);
   }
   if (problems.length > 0) throw new ContentError(problems);
   return Object.fromEntries(rows.filter((e) => !mvpOnly || e.mvp).map((e) => [e.id, e]));
@@ -203,12 +211,14 @@ export function takeLoot(state, ctx, index) {
   return { ok: true, state: next, events: left.length > 0 ? ['notAllTaken'] : [], note: error };
 }
 
-// 📝 Тимчасово, поки немає бою й втечі (B17, B26): відступити без бою.
+// 📝 Тимчасово, поки немає втечі з її ціною (B26): відступити до бою або з бою.
 export const RETREAT_MINUTES = 5;
 export function retreat(state, ctx) {
   if (!state.raid?.encounter) return fail('Ворогів поруч немає');
+  if (state.raid.combat?.result) return fail('Бій закінчено');
   const next = cloneState(state);
   next.raid.encounter = null;
+  next.raid.combat = null;
   const t = passTime(next, RETREAT_MINUTES, ctx);
   return { ok: true, state: t.state, events: ['retreated', ...t.events] };
 }

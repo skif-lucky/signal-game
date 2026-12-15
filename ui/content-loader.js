@@ -9,6 +9,8 @@ import { buildLocations } from '../logic/raid.js';
 import { ITEM_EFFECT_SCHEMA } from '../logic/traumas.js';
 import { ENEMY_SCHEMA, buildEnemies } from '../logic/search.js';
 import { MODULE_SCHEMA, LEVEL_SCHEMA, buildShelter } from '../logic/shelter.js';
+import { WEAPON_SCHEMA, AMMO_SCHEMA, ARMOR_SCHEMA, byId, checkCombatContent } from '../logic/damage.js';
+import { checkEnemyCombat } from '../logic/combat.js';
 
 async function fetchText(path) {
   const response = await fetch(path);
@@ -16,9 +18,9 @@ async function fetchText(path) {
   return response.text();
 }
 
-// Повертає { catalog, loot, locations, effects, enemies, shelter }.
+// Повертає { catalog, loot, locations, effects, enemies, shelter, combat }.
 export async function loadContent() {
-  const [itemsCsv, lootCsv, locationsJson, effectsCsv, enemiesCsv, modulesCsv, levelsCsv] = await Promise.all([
+  const [itemsCsv, lootCsv, locationsJson, effectsCsv, enemiesCsv, modulesCsv, levelsCsv, weaponsCsv, ammoCsv, armorCsv] = await Promise.all([
     fetchText('content/items.csv'),
     fetchText('content/loot_weights.csv'),
     fetchText('content/locations.json'),
@@ -26,6 +28,9 @@ export async function loadContent() {
     fetchText('content/enemies.csv'),
     fetchText('content/shelter_modules.csv'),
     fetchText('content/shelter_levels.csv'),
+    fetchText('content/weapons.csv'),
+    fetchText('content/ammo.csv'),
+    fetchText('content/armor.csv'),
   ]);
   const catalog = buildCatalog(loadCsvTable(itemsCsv, ITEM_SCHEMA, 'items.csv'));
   const lootRows = loadCsvTable(lootCsv, LOOT_WEIGHTS_SCHEMA, 'loot_weights.csv');
@@ -42,5 +47,12 @@ export async function loadContent() {
     loadCsvTable(levelsCsv, LEVEL_SCHEMA, 'shelter_levels.csv'),
     catalog,
   );
-  return { catalog, loot, locations, effects, enemies, shelter };
+  // Бойові таблиці (БІЙ): перевіряємо, що все узгоджено з предметами й ворогами.
+  const weaponRows = loadCsvTable(weaponsCsv, WEAPON_SCHEMA, 'weapons.csv');
+  const ammoRows = loadCsvTable(ammoCsv, AMMO_SCHEMA, 'ammo.csv');
+  const armorRows = loadCsvTable(armorCsv, ARMOR_SCHEMA, 'armor.csv');
+  checkCombatContent({ items: catalog, weapons: weaponRows, ammo: ammoRows, armor: armorRows });
+  const combat = { weapons: byId(weaponRows), ammo: byId(ammoRows), armor: byId(armorRows) };
+  checkEnemyCombat(enemies, combat.weapons, combat.ammo);
+  return { catalog, loot, locations, effects, enemies, shelter, combat };
 }

@@ -125,3 +125,9 @@ input[type='file'] { color: var(--muted); font: inherit; font-size: 14px; }
 details.module { padding: 6px 0; border-top: 1px solid rgba(255, 255, 255, 0.06); }
 details.module summary { cursor: pointer; padding: 4px 0; }
 details.module .btn, details.module button { margin-top: 8px; }
+
+/* Бій */
+.fight-log { margin-bottom: 8px; padding-left: 8px; border-left: 2px solid rgba(255, 255, 255, 0.15); }
+.btn.target { display: block; width: 100%; text-align: left; margin-bottom: 6px; }
+.row.three { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.row.three .btn { padding-left: 4px; padding-right: 4px; font-size: 0.9em; }
