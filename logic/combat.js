@@ -28,7 +28,7 @@ import { ContentError } from './content.js';
 import { MELEE_CLASSES, BODY_PARTS, BODY_PART_RULES, hitDamage, wearArmor, armorForPart, ammoFits } from './damage.js';
 import { isNight } from './time.js';
 import { changeStat, addRadiation, isDead } from './status.js';
-import { addTrauma, hasTrauma, painkillerActive, LEG_FRACTURE_STEP } from './traumas.js';
+import { addTrauma, hasTrauma, painkillerActive, applyItemEffect, LEG_FRACTURE_STEP } from './traumas.js';
 import { passTime, conditionFactor } from './actions.js';
 
 export const DIRECTIONS = ['left', 'center', 'right'];
@@ -313,6 +313,13 @@ export function fightTurn(state, ctx, choice) {
     if (choice.slot === combat.slot) return fail('Ця зброя вже в руках');
     const w = weaponInSlot(state, data, choice.slot);
     if (w.error) return fail(w.error);
+  } else if (choice.action === 'item') {
+    // Предмет зі швидкого слота поясу (B24): аптечка, знеболювальне… Забирає хід.
+    const it = state.inventory.belt[choice.slot];
+    const effect = it && ctx.effects?.[it.id];
+    if (!effect) return fail('На поясі в цьому слоті немає такого предмета');
+    const check = applyItemEffect(state, effect);
+    if (!check.ok) return check;
   } else if (choice.action === 'grenade') {
     const g = state.inventory.belt[choice.slot];
     if (!g || !data.grenades?.[g.id]) return fail('На поясі в цьому слоті немає гранати');
@@ -343,6 +350,15 @@ export function fightTurn(state, ctx, choice) {
   if (choice.action === 'switch') {
     c.slot = choice.slot;
     log.push(`Ви берете ${ctx.catalog[slotItem(s, c.slot).id].name}.`);
+  } else if (choice.action === 'item') {
+    const name = ctx.catalog[s.inventory.belt[choice.slot].id].name;
+    const before = s.player.hp;
+    s = applyItemEffect(s, ctx.effects[s.inventory.belt[choice.slot].id]).state;
+    const belt = s.inventory.belt;
+    belt[choice.slot].qty -= 1;
+    if (belt[choice.slot].qty === 0) belt[choice.slot] = null;
+    const healed = Math.round(s.player.hp - before);
+    log.push(`Ви використовуєте: ${name}${healed > 0 ? ` (+${healed} ХП)` : ''}.`);
   } else if (choice.action === 'grenade') {
     throwGrenade(s, ctx, choice, intents, log);
   } else if (choice.action === 'approach') {

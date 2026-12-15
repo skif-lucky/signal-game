@@ -461,7 +461,7 @@ const EVENT_TEXT = {
 
 const ctx = () => ({
   catalog: content.catalog, loot: content.loot, enemies: content.enemies, locations: content.locations,
-  combat: content.combat,
+  combat: content.combat, effects: content.effects,
 });
 
 // Будь-яка значуща дія: логіка повертає { ok, state, events } або { ok: false, error },
@@ -575,6 +575,12 @@ function renderFight() {
     const row = el('div', 'row three');
     for (const d of DIRECTIONS) row.append(button(DIRECTION_NAMES[d], () => turn({ action: 'grenade', slot, dir: d }), 'btn btn-ghost'));
     box.append(row);
+  });
+  // Предмети з поясу (B24): аптечка, знеболювальне. Забирають хід.
+  current.inventory.belt.forEach((it, slot) => {
+    if (!it || !content.effects[it.id]) return;
+    box.append(button(`Використати: ${content.catalog[it.id].name} ×${it.qty}`,
+      () => turn({ action: 'item', slot }), 'btn btn-ghost'));
   });
   if (combat.smoke > 0) box.append(el('p', 'muted small', `Дим: ще ${combat.smoke} ход(и). Вороги бачать гірше.`));
 

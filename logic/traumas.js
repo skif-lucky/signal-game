@@ -178,8 +178,11 @@ export function traumaStepFactor(state) {
 export function applyItemEffect(state, effect) {
   // Кровотечі й переломи лікуються лише поза боєм (рішення автора 15.12.2026).
   // Бій позначається state.raid.combat (з'явиться разом з боєм).
+  // Аптечка в бою дає ХП, але кровотечу зупиняє лише поза боєм (B24).
   if (state.raid?.combat && (effect.bleed || effect.splint)) {
-    return { ok: false, error: 'Травми лікуються лише поза боєм' };
+    const other = effect.hp > 0 || effect.satiety > 0 || effect.water > 0 || effect.painkillerMinutes > 0;
+    if (!other) return { ok: false, error: 'Травми лікуються лише поза боєм' };
+    effect = { ...effect, bleed: null, splint: false };
   }
   const next = cloneState(state);
   const p = next.player;
