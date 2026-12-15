@@ -1,0 +1,7 @@
+id;workbench;inputs;qty;note
+ammo_9;1;metal_parts:2|spare_parts:1;20;Базові патрони 9 мм (пачка). 📝 матеріали й кількість — чернетка
+ammo_12;1;metal_parts:2|spare_parts:1;10;Базові патрони 12 кал. (пачка). 📝 чернетка
+ammo_545;1;metal_parts:3|spare_parts:1;30;Базові патрони 5.45 (пачка). 📝 чернетка
+mod_collimator;1;spare_parts:2|led_lamp:1|metal_parts:1;1;Коліматор. 📝 чернетка
+mod_grip;1;metal_parts:2|bolts:2|duct_tape:1;1;Передня рукоятка. 📝 чернетка
+mag_extended;1;metal_parts:3|spare_parts:2|nuts:2;1;Збільшений магазин. 📝 чернетка

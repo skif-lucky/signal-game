@@ -53,6 +53,8 @@ import {
 import { recordJournal } from '../logic/journal.js';
 import { renderCityMap, resetMapSelection } from './map-ui.js';
 import { renderCharacter } from './character-ui.js';
+import { renderWorkshop } from './workshop-ui.js';
+import { workbenchLevel } from '../logic/workshop.js';
 import { renderInventory, resetInventorySelection } from './inventory-ui.js';
 import { giveStartKit } from '../logic/start-kit.js';
 import { pickNote } from '../logic/notes.js';
@@ -361,7 +363,7 @@ function navBar() {
 // Екрани «Карта» і «Персонаж»: заголовок, повідомлення, вміст, панель.
 function renderTabScreen(name) {
   app.replaceChildren();
-  const titles = { map: 'Карта міста', journal: 'Щоденник', settings: 'Налаштування', character: 'Персонаж' };
+  const titles = { map: 'Карта міста', journal: 'Щоденник', settings: 'Налаштування', character: 'Персонаж', workshop: 'Майстерня' };
   app.append(gameHeader(titles[name]));
   showMessage(app);
   const view = { state: current, content, doAction, gameCtx: ctx(), rerender: renderGame };
@@ -369,6 +371,8 @@ function renderTabScreen(name) {
   else if (name === 'journal') renderJournal(app, view);
   else if (name === 'settings') {
     renderSettings(app, { ...view, slot: getActiveSlot(storage), storage, toSlots });
+  } else if (name === 'workshop') {
+    renderWorkshop(app, view);
   } else renderCharacter(app, view);
   navBar();
 }
@@ -387,12 +391,12 @@ function renderGame() {
   clearInterval(healingTimer);
   clearChrome();
   if (current.raid?.combat || isDead(current)) screen = 'main';
-  if (screen === 'map' && current.raid) screen = 'main'; // карта міста — лише з укриття
+  if ((screen === 'map' || screen === 'workshop') && current.raid) screen = 'main'; // карта міста й майстерня — лише з укриття
   if (screen === 'inventory') {
     renderInventoryScreen();
     return;
   }
-  if (['map', 'character', 'journal', 'settings'].includes(screen)) {
+  if (['map', 'character', 'journal', 'settings', 'workshop'].includes(screen)) {
     renderTabScreen(screen);
     return;
   }
@@ -439,6 +443,10 @@ function renderGame() {
 
   app.append(section('МОДУЛІ', `СЛОТ ${getActiveSlot(storage)}`));
   app.append(renderModules());
+  // Майстерня (B32): ремонт, крафт, обвіс — з «Верстаком» 1+.
+  if (workbenchLevel(current) >= 1) {
+    app.append(button('Верстак: майстерня', () => { screen = 'workshop'; message = null; renderGame(); window.scrollTo(0, 0); }, 'btn btn-ghost'));
+  }
 
   // Рукописна примітка героя (ІНТ-03): нова щодня.
   const note = pickNote(content.notes, 'shelter', current.time.day);
@@ -681,6 +689,11 @@ const EVENT_TEXT = {
   startKit: 'Стартовий набір у вас: рюкзак, пістолет, патрони, аптечки, бинти, їжа й вода. Подивіться в «Інвентар».',
   upgradeStarted: 'Покращення почалося. Воно йде і тоді, коли гра закрита.',
   upgradeDone: 'Покращення завершено.',
+  repaired: 'Відремонтовано.',
+  disassembled: 'Розібрано: запчастини на складі.',
+  crafted: 'Готово: лежить на складі.',
+  modInstalled: 'Обвіс встановлено.',
+  modRemoved: 'Обвіс знято — лежить на складі.',
   season: 'Змінилася пора року.',
   levelUp: 'Новий рівень! Максимум ХП +1, вільне очко характеристик — вкладіть його в «Персонажі».',
   statUp: 'Характеристику підвищено.',
@@ -707,7 +720,7 @@ const journalCtx = () => ({ locations: content.locations, enemies: content.enemi
 
 const ctx = () => ({
   catalog: content.catalog, loot: content.loot, enemies: content.enemies, locations: content.locations,
-  combat: content.combat, effects: content.effects,
+  combat: content.combat, effects: content.effects, mods: content.mods, recipes: content.recipes,
 });
 
 // Будь-яка значуща дія: логіка повертає { ok, state, events } або { ok: false, error },

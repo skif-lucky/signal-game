@@ -1,0 +1,4 @@
+id;slot;classes;note
+mod_collimator;sight;pistol|smg|shotgun|rifle|sniper|mg;Приціл. Точність ×1,15, коли ворог далі половини дальності зброї (📝)
+mod_grip;grip;rifle|mg;Рукоятка. Черга купчастіша: частка куль в обраний напрямок +0,1 (📝 6/2/2 → 7/2/1)
+mag_extended;magazine;smg|rifle|mg;Магазин. +4 кулі в черзі (БІЙ-10а)

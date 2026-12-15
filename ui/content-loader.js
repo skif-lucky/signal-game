@@ -13,6 +13,7 @@ import { WEAPON_SCHEMA, AMMO_SCHEMA, ARMOR_SCHEMA, byId, checkCombatContent } fr
 import { checkEnemyCombat, GRENADE_SCHEMA, buildGrenades } from '../logic/combat.js';
 import { START_KIT_SCHEMA, checkStartKit } from '../logic/start-kit.js';
 import { NOTE_SCHEMA } from '../logic/notes.js';
+import { MOD_SCHEMA, RECIPE_SCHEMA, buildMods, buildRecipes } from '../logic/workshop.js';
 
 async function fetchText(path) {
   const response = await fetch(path);
@@ -22,7 +23,7 @@ async function fetchText(path) {
 
 // Повертає { catalog, loot, locations, effects, enemies, shelter, combat }.
 export async function loadContent() {
-  const [itemsCsv, lootCsv, locationsJson, effectsCsv, enemiesCsv, modulesCsv, levelsCsv, weaponsCsv, ammoCsv, armorCsv, grenadesCsv, kitCsv, notesCsv] = await Promise.all([
+  const [itemsCsv, lootCsv, locationsJson, effectsCsv, enemiesCsv, modulesCsv, levelsCsv, weaponsCsv, ammoCsv, armorCsv, grenadesCsv, kitCsv, notesCsv, modsCsv, recipesCsv] = await Promise.all([
     fetchText('content/items.csv'),
     fetchText('content/loot_weights.csv'),
     fetchText('content/locations.json'),
@@ -36,6 +37,8 @@ export async function loadContent() {
     fetchText('content/grenades.csv'),
     fetchText('content/start_kit.csv'),
     fetchText('content/notes.csv'),
+    fetchText('content/mods.csv'),
+    fetchText('content/recipes.csv'),
   ]);
   const catalog = buildCatalog(loadCsvTable(itemsCsv, ITEM_SCHEMA, 'items.csv'));
   const lootRows = loadCsvTable(lootCsv, LOOT_WEIGHTS_SCHEMA, 'loot_weights.csv');
@@ -62,5 +65,7 @@ export async function loadContent() {
   checkEnemyCombat(enemies, combat.weapons, combat.ammo);
   const startKit = checkStartKit(loadCsvTable(kitCsv, START_KIT_SCHEMA, 'start_kit.csv'), catalog);
   const notes = loadCsvTable(notesCsv, NOTE_SCHEMA, 'notes.csv'); // рукописні примітки (ІНТ-03)
-  return { catalog, loot, locations, effects, enemies, shelter, combat, startKit, notes };
+  const mods = buildMods(loadCsvTable(modsCsv, MOD_SCHEMA, 'mods.csv'), catalog); // обвіс (B32)
+  const recipes = buildRecipes(loadCsvTable(recipesCsv, RECIPE_SCHEMA, 'recipes.csv'), catalog); // крафт (B32)
+  return { catalog, loot, locations, effects, enemies, shelter, combat, startKit, notes, mods, recipes };
 }

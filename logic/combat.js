@@ -34,6 +34,7 @@ import { passTime, conditionFactor } from './actions.js';
 import { gainRaidXp } from './death.js';
 import { stat, gainSkill, gainFor, enduranceFactor } from './stats.js';
 import { itemSkillAction } from './use-item.js';
+import { COLLIMATOR_ID, COLLIMATOR_BONUS, COLLIMATOR_FAR, GRIP_ID, GRIP_SHARE_BONUS } from './workshop.js';
 
 export const DIRECTIONS = ['left', 'center', 'right'];
 export const DIRECTION_NAMES = { left: 'ліворуч', center: 'прямо', right: 'праворуч' };
@@ -455,11 +456,17 @@ function legFactor(state) {
   return hasTrauma(state, 'fracture_leg') && !painkillerActive(state) ? LEG_FRACTURE_STEP : 1;
 }
 
+// Коліматор (БІЙ-14б): точніше, коли ворог далі половини дальності зброї.
+export function collimatorMult(item, distance, range) {
+  return (item?.mods ?? []).includes(COLLIMATOR_ID) && distance > range * COLLIMATOR_FAR ? 1 + COLLIMATOR_BONUS : 1;
+}
+
 // Скільки влучань зробив гравець цього ходу (окремо — для тестів Т-11).
 export function rollPlayerHits(rng, state, attack, foe, intent, dir, vis) {
   const { weapon, item, pack } = attack;
   const chance = hitChance({
-    accuracy: weapon.accuracy * (pack ? pack.accuracyMult : 1) * BODY_PART_RULES[attack.part ?? 'torso'].hitMult,
+    accuracy: weapon.accuracy * (pack ? pack.accuracyMult : 1) * BODY_PART_RULES[attack.part ?? 'torso'].hitMult
+      * collimatorMult(item, foe.distance, weapon.range),
     distance: foe.distance,
     range: weapon.range,
     visibility: vis,
@@ -478,7 +485,8 @@ export function rollPlayerHits(rng, state, attack, foe, intent, dir, vis) {
     return countHits(rng, 1, round2(Math.min(1, chance * (1 + SINGLE_SKILL_BONUS * skill))));
   }
   // Черга або дріб (БІЙ-09, 10): скільки куль полетіло туди, де ворог насправді.
-  const spread = spreadShots(n, dir, BURST_MAIN_SHARE + BURST_SKILL_SHARE * skill);
+  const grip = (item?.mods ?? []).includes(GRIP_ID) ? GRIP_SHARE_BONUS : 0; // рукоятка (БІЙ-14б)
+  const spread = spreadShots(n, dir, Math.min(1, BURST_MAIN_SHARE + grip + BURST_SKILL_SHARE * skill));
   const strayChance = round2(Math.min(1, chance * STRAY_ACCURACY * (1 + skill)));
   return countHits(rng, spread[intent.pos], guessed ? chance : strayChance);
 }
