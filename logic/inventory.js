@@ -40,6 +40,15 @@ export const ITEM_SCHEMA = {
   belt: { type: 'bool', optional: true, default: false }, // можна класти на пояс
   backpackSlots: { type: 'int', min: 1, optional: true }, // лише для рюкзаків
   maxCondition: { type: 'int', min: 1, optional: true }, // є стан (зношується)
+  // Лут (SPEC ЛУТ-02): у яку категорію луту входить, як часто трапляється
+  // всередині категорії і скільки штук знаходять за раз. Порожньо — не трапляється.
+  lootCategory: {
+    type: 'enum', optional: true,
+    values: ['food', 'medicine', 'ammo', 'weapons', 'electronics', 'tech', 'materials', 'fuel'],
+  },
+  lootWeight: { type: 'int', min: 0, optional: true, default: 0 },
+  lootMin: { type: 'int', min: 1, optional: true, default: 1 },
+  lootMax: { type: 'int', min: 1, optional: true, default: 1 },
   note: { type: 'string', optional: true },
 };
 

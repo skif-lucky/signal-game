@@ -1,0 +1,8 @@
+locationType;name;food;medicine;ammo;weapons;electronics;tech;materials;fuel
+hypermarket;Гіпермаркет;35;15;3;2;15;5;15;10
+warehouses;Склади;20;10;5;3;15;20;20;7
+military;Військова частина;10;15;30;20;8;7;5;5
+factory;Завод/фабрика;5;5;3;2;10;35;30;10
+powerplant;Електростанція;5;5;5;3;35;25;15;7
+dam;Дамба;5;5;5;5;15;30;25;10
+residential;Житлові квартали;25;20;5;5;15;10;15;5
