@@ -228,7 +228,7 @@ function confirmDelete(slot) {
 // ---------- Екран 2: укриття ----------
 
 // В укритті кровотеча минає за реальний час (SPEC ПРС-06а): перевіряємо
-// при кожному показі екрана й раз на 30 секунд, поки екран відкритий.
+// при кожному показі екрана й раз на 15 секунд, поки екран відкритий.
 let healingTimer = null;
 function checkShelterHealing() {
   if (!current || current.raid) return;
@@ -428,7 +428,7 @@ function renderGame() {
   checkShelterHealing();
   checkShelterRest();
   checkUpgrades();
-  // Поки екран укриття відкритий — перевіряємо раз на 30 секунд.
+  // Поки екран укриття відкритий — перевіряємо раз на 15 секунд.
   healingTimer = setInterval(() => {
     if (!current || current.raid || screen !== 'main') return;
     const before = JSON.stringify([current.player.traumas.length, current.shelter.upgrades.length,
@@ -439,7 +439,7 @@ function renderGame() {
     const after = JSON.stringify([current.player.traumas.length, current.shelter.upgrades.length,
       Math.round(current.player.hp), Math.round(current.player.satiety), Math.round(current.player.water)]);
     if (after !== before) renderGame();
-  }, 30000);
+  }, 15000);
   app.replaceChildren();
   navBar();
   app.append(gameHeader('Укриття', ['ЧАС СТОЇТЬ']));

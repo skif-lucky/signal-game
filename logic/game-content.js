@@ -14,6 +14,7 @@ import { NOTE_SCHEMA } from './notes.js';
 import { MOD_SCHEMA, RECIPE_SCHEMA, buildMods, buildRecipes } from './workshop.js';
 import { buildQuests } from './quests.js';
 import { TRADER_SCHEMA, buildTraders } from './market.js';
+import { DESCRIPTION_SCHEMA, buildDescriptions } from './item-info.js';
 
 
 // Файли з папки content/, які потрібні грі.
@@ -35,6 +36,7 @@ export const CONTENT_FILES = [
   'recipes.csv',
   'quests.json',
   'traders.csv',
+  'item_descriptions.csv',
 ];
 
 // texts — { 'items.csv': 'текст…', … }. Повертає готові довідники
@@ -42,7 +44,7 @@ export const CONTENT_FILES = [
 export function buildContent(texts) {
   const missingFiles = CONTENT_FILES.filter((f) => typeof texts[f] !== 'string');
   if (missingFiles.length > 0) throw new ContentError(missingFiles.map((f) => `Немає файлу content/${f}`));
-  const [itemsCsv, lootCsv, locationsJson, effectsCsv, enemiesCsv, modulesCsv, levelsCsv, weaponsCsv, ammoCsv, armorCsv, grenadesCsv, kitCsv, notesCsv, modsCsv, recipesCsv, questsJson, tradersCsv] = CONTENT_FILES.map((f) => texts[f]);
+  const [itemsCsv, lootCsv, locationsJson, effectsCsv, enemiesCsv, modulesCsv, levelsCsv, weaponsCsv, ammoCsv, armorCsv, grenadesCsv, kitCsv, notesCsv, modsCsv, recipesCsv, questsJson, tradersCsv, descriptionsCsv] = CONTENT_FILES.map((f) => texts[f]);
   const catalog = buildCatalog(loadCsvTable(itemsCsv, ITEM_SCHEMA, 'items.csv'));
   const lootRows = loadCsvTable(lootCsv, LOOT_WEIGHTS_SCHEMA, 'loot_weights.csv');
   const loot = buildLootTables(lootRows, catalog);
@@ -73,5 +75,7 @@ export function buildContent(texts) {
   const quests = buildQuests(parseJson(questsJson, 'quests.json'), catalog, locations); // ключові квести (B34)
   // Торговці «Барахолки» (B36): у першій версії — лише з позначкою mvp.
   const traders = buildTraders(loadCsvTable(tradersCsv, TRADER_SCHEMA, 'traders.csv'), { mvpOnly: true });
-  return { catalog, loot, locations, effects, enemies, shelter, combat, startKit, notes, mods, recipes, quests, traders };
+  // Описи предметів (картка предмета): текст редагує автор.
+  const descriptions = buildDescriptions(loadCsvTable(descriptionsCsv, DESCRIPTION_SCHEMA, 'item_descriptions.csv'), catalog);
+  return { catalog, loot, locations, effects, enemies, shelter, combat, startKit, notes, mods, recipes, quests, traders, descriptions };
 }

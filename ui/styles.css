@@ -78,7 +78,7 @@ main {
 .hero h1 { margin: 6px 0; font-size: 40px; letter-spacing: 3px; text-transform: uppercase; }
 .hero p { color: var(--text); }
 body.in-game .hero { display: none; }
-body.in-game main { padding-top: 14px; }
+body.in-game main { padding-top: 34px; } /* шапка й шестерня — нижче від краю (як у ранніх версіях) */
 
 .label {
   font-family: var(--mono);
@@ -254,9 +254,10 @@ body { padding-bottom: 84px; }
 }
 .tab.active { color: var(--accent); }
 
-/* Шестерня налаштувань: на рівні шапки, праворуч; закріплена (не прокручується) */
+/* Шестерня налаштувань: на рівні заголовка екрана (у грі main має відступ 34px згори),
+   праворуч; закріплена (не прокручується) */
 .gear {
-  position: fixed; top: 14px; right: max(18px, calc((100% - 480px) / 2 + 18px)); z-index: 11;
+  position: fixed; top: 34px; right: max(18px, calc((100% - 480px) / 2 + 18px)); z-index: 11;
   transform: translateZ(0);
   width: 44px; height: 44px; display: flex; align-items: center; justify-content: center;
   border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--text); cursor: pointer;
@@ -333,3 +334,9 @@ body.text-large main { zoom: 1.15; }
    iPhone не збільшує текст сам. Розмір тексту — у ⚙ Налаштуваннях. */
 html { touch-action: manipulation; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 .screen-head.no-gear { padding-right: 0; }
+
+/* Картка предмета: опис і що дає (торкання предмета в інвентарі) */
+.item-info { border-left: 2px solid var(--accent); padding: 4px 0 6px 10px; margin-bottom: 10px; }
+.item-info p { margin: 2px 0; }
+.item-info-head { font-family: var(--mono, monospace); font-size: 11px; letter-spacing: 1.5px; color: var(--muted); text-transform: uppercase; margin-top: 6px !important; }
+.item-info-text { font-style: italic; }

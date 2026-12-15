@@ -38,6 +38,16 @@ import { COLLIMATOR_ID, COLLIMATOR_BONUS, COLLIMATOR_FAR, GRIP_ID, GRIP_SHARE_BO
 
 export const DIRECTIONS = ['left', 'center', 'right'];
 export const DIRECTION_NAMES = { left: 'ліворуч', center: 'прямо', right: 'праворуч' };
+// Для опису бою: куди цілилися (частина тіла) і куди влучило в гравця.
+export const PART_AIM_NAMES = { head: 'у голову', torso: 'у корпус', legs: 'по ногах' };
+// Броня гравця закриває корпус, тому кулі описуємо лише як влучання в корпус;
+// укуси — по руках і ногах (їх броня не закриває). Вибір — без генератора
+// випадковості (від номера ходу), щоб опис не змінював перебіг бою.
+const TORSO_SPOTS = ['у груди', 'в живіт', 'у бік', 'під ребра'];
+const BITE_SPOTS = ['за ногу', 'за руку', 'за литку', 'за передпліччя'];
+// Як гравець ухилявся: «відходите ліворуч» або «лишаєтеся на місці».
+const dodgeText = (d) => (d === 'center' ? 'лишаєтеся на місці' : `відходите ${DIRECTION_NAMES[d]}`);
+const spot = (list, a, b = 0) => list[(a * 3 + b) % list.length];
 export const DODGE_NAMES = { left: '← ліворуч', center: 'на місці', right: 'праворуч →' };
 export const WEAPON_SLOTS = ['weapon1', 'weapon2', 'melee'];
 
@@ -385,18 +395,24 @@ export function fightTurn(state, ctx, choice) {
     const intent = intents[attack.foe];
     const hits = rollPlayerHits(rng, s, attack, foe, intent, choice.dir, visPlayer);
     const name = ctx.enemies[foe.id].name;
+    const how = attack.melee ? 'Ви б’єте' : burstSize(attack.weapon, attack.item) > 1 ? 'Ви даєте чергу' : 'Ви стріляєте';
+    log.push(`${how} ${DIRECTION_NAMES[choice.dir]}, ${PART_AIM_NAMES[attack.part]} — ${name} (${foe.distance} м); самі ${dodgeText(dodge)}.`);
     if (hits === 0 && distanceFactor(foe.distance, attack.weapon.range) === 0) {
       log.push(`${name} задалеко (${foe.distance} м) — куля не долітає.`);
     } else if (hits === 0) {
-      log.push(intent.pos === choice.dir ? `Промах: ${name} ${DIRECTION_NAMES[intent.pos]}.` : `${name} відходить ${DIRECTION_NAMES[intent.pos]} — повз.`);
+      log.push(intent.pos === choice.dir
+        ? `${name} саме там, куди ви цілитеся, але ${attack.melee ? 'удар не дістає' : 'кулі йдуть повз'} — промах.`
+        : `${name} відскакує ${DIRECTION_NAMES[intent.pos]} — ${attack.melee ? 'удар у повітря' : 'кулі йдуть повз'}.`);
     }
     let total = 0;
+    let armorNote = '';
     // Броня ворога закриває лише тулуб (⏳ шоломи ворогів — з повною таблицею ворогів).
     const armor = attack.part === 'torso' ? (foe.armor ?? null) : null;
     for (let i = 0; i < hits && foe.hp > 0; i++) {
       const h = hitDamage({ weapon: attack.weapon, ammo: attack.pack, part: attack.part, armor });
       foe.hp = Math.max(0, foe.hp - h.damage);
       total += h.damage;
+      if (armor && armor.condition > 0) armorNote = h.penetrated ? ', бронежилет пробито' : ', бронежилет затримав більшу частину';
       if (armor && h.armorWear) foe.armor = wearArmor(foe.armor, h.armorWear);
     }
     if (hits > 0 && attack.part === 'legs' && foe.hp > 0 && !foe.slowed && rng.chance(LEG_SLOW_CHANCE)) {
@@ -406,7 +422,8 @@ export function fightTurn(state, ctx, choice) {
     gainSkill(s, WEAPON_SKILL[attack.weapon.class], total); // бойова навичка росте від шкоди (ПРС-09)
     if (hits > 0) {
       const times = hits > 1 ? ` ×${hits}` : '';
-      log.push(`Влучання${times}: ${name} −${total} ХП${foe.hp === 0 ? ' — повалено' : ''}.`);
+      const left = foe.hp === 0 ? ' — повалено' : `, у нього ${hpWord(foe.hp, foe.maxHp)}`;
+      log.push(`Влучання${times} ${PART_AIM_NAMES[attack.part]}: ${name} −${total} ХП${armorNote}${left}.`);
     }
   }
 
@@ -660,16 +677,18 @@ function enemyActs(rng, state, ctx, foe, intent, dodge, safe, vis, log) {
   if (def.group === 'animals') {
     if (foe.distance > MELEE_REACH) {
       foe.distance = Math.max(MELEE_REACH, foe.distance - enemyStep(foe, def.speed ?? ENEMY_APPROACH_METERS));
-      log.push(`${def.name} наближається (${foe.distance} м).`);
+      log.push(`${def.name} наближається ${DIRECTION_NAMES[intent.pos ?? 'center']} (${foe.distance} м).`);
       return s;
     }
     if (intent.aim !== dodge || !rng.chance(round2(BITE_ACCURACY * vis))) {
-      log.push(`${def.name} кидається ${DIRECTION_NAMES[intent.aim]} — мимо.`);
+      log.push(intent.aim === dodge
+        ? `${def.name} кидається ${DIRECTION_NAMES[intent.aim]}, прямо на вас, — ви встигаєте відбитися.`
+        : `${def.name} кидається ${DIRECTION_NAMES[intent.aim]}, а ви ${dodgeText(dodge)} — мимо.`);
       return s;
     }
-    const bite = hurtPlayer(s, data, { id: foe.id, damage: def.biteDamage }, null);
+    const bite = hurtPlayer(s, data, { id: foe.id, damage: def.biteDamage }, null, true);
     s = bite.state;
-    log.push(`${def.name} кусає: −${bite.damage} ХП.`);
+    log.push(`${def.name} кидається ${DIRECTION_NAMES[intent.aim]} і кусає вас ${spot(BITE_SPOTS, s.raid.combat.turn, foe.hp)}: −${bite.damage} ХП.`);
     if (def.biteEffect === 'bleed' && rng.chance(BITE_BLEED_CHANCE)) {
       s = addTrauma(s, 'bleed_light');
       log.push('Почалася кровотеча.');
@@ -680,7 +699,7 @@ function enemyActs(rng, state, ctx, foe, intent, dodge, safe, vis, log) {
   const weapon = data.weapons[foe.weapon];
   if (foe.distance > weapon.range) {
     foe.distance = Math.max(MELEE_REACH, foe.distance - enemyStep(foe, ENEMY_APPROACH_METERS));
-    log.push(`${def.name} підходить (${foe.distance} м).`);
+    log.push(`${def.name} перебігає ${DIRECTION_NAMES[intent.pos ?? 'center']} і підходить (${foe.distance} м).`);
     return s;
   }
   const ammo = basicAmmo(data.ammo, weapon);
@@ -689,21 +708,31 @@ function enemyActs(rng, state, ctx, foe, intent, dodge, safe, vis, log) {
   const n = burstSize(weapon, null);
   const atPlayer = n === 1 ? (intent.aim === dodge ? 1 : 0) : spreadShots(n, intent.aim)[dodge];
   const hits = countHits(rng, atPlayer, enemyBulletChance({ chance, aimed: intent.aim === dodge, safe: dodge === safe }));
+  const fire = n > 1 ? 'стріляє чергою' : 'стріляє';
   if (hits === 0) {
-    log.push(`${def.name} стріляє ${DIRECTION_NAMES[intent.aim]} — мимо.`);
+    log.push(intent.aim === dodge
+      ? `${def.name} ${fire} ${DIRECTION_NAMES[intent.aim]}, просто у вас, — мимо.`
+      : `${def.name} ${fire} ${DIRECTION_NAMES[intent.aim]}, а ви ${dodgeText(dodge)} — мимо.`);
     return s;
   }
   let total = 0;
   let applied = 0;
   let bleed = false;
+  let armorNote = '';
+  const spots = [];
   for (let i = 0; i < hits && !isDead(s); i++) {
     const shot = hurtPlayer(s, data, weapon, ammo);
     s = shot.state;
     total += shot.damage;
     applied += 1;
+    spots.push(spot(TORSO_SPOTS, s.raid.combat.turn + i, foe.distance));
+    if (shot.armorName) armorNote = shot.penetrated ? `; куля пробила ${shot.armorName.toLowerCase()}` : `; ${shot.armorName.toLowerCase()} затримав удар`;
     if (rng.chance(Math.min(1, BULLET_BLEED_CHANCE + (ammo?.bleedBonus ?? 0)))) bleed = true;
   }
-  log.push(`${def.name} влучає${applied > 1 ? ` ×${applied}` : ''}: −${total} ХП.`);
+  const uniq = [...new Set(spots)];
+  const where = uniq.length > 1 ? `${uniq.slice(0, -1).join(', ')} і ${uniq[uniq.length - 1]}` : uniq[0];
+  const aimed = intent.aim === dodge ? '' : ` (цілився ${DIRECTION_NAMES[intent.aim]}, зачепило)`;
+  log.push(`${def.name} влучає${applied > 1 ? ` ×${applied}` : ''} ${where}${aimed}: −${total} ХП${armorNote}.`);
   if (bleed && !isDead(s)) {
     s = addTrauma(s, 'bleed_light');
     log.push('Почалася кровотеча.');
@@ -713,8 +742,9 @@ function enemyActs(rng, state, ctx, foe, intent, dodge, safe, vis, log) {
 
 // Влучання в гравця: броня на тулубі (частини тіла — B20) зменшує шкоду й зношується.
 // Повертає { state, damage }.
-function hurtPlayer(state, data, weapon, ammo) {
-  const armor = armorForPart(state.inventory.equipment, data.armor, 'torso');
+function hurtPlayer(state, data, weapon, ammo, bite = false) {
+  // Укус — по руках і ногах: броня на корпусі від нього не захищає.
+  const armor = bite ? null : armorForPart(state.inventory.equipment, data.armor, 'torso');
   const h = hitDamage({ weapon, ammo, armor });
   // Витривалість зменшує отриману шкоду (ПРС-09), але не до нуля.
   const damage = h.damage > 0 ? Math.max(1, Math.round(h.damage * enduranceFactor(state))) : 0;
@@ -723,7 +753,17 @@ function hurtPlayer(state, data, weapon, ammo) {
   if (armor && h.armorWear) {
     s.inventory.equipment[armor.slot] = wearArmor(s.inventory.equipment[armor.slot], h.armorWear);
   }
-  return { state: s, damage: h.damage };
+  const worn = armor ? state.inventory.equipment[armor.slot] : null;
+  return { state: s, damage: h.damage, penetrated: h.penetrated, armorName: worn && armor.condition > 0 ? 'Бронежилет' : null };
+}
+
+// Скільки здоров'я лишилося у ворога — словами, без точних чисел.
+function hpWord(hp, max) {
+  const r = hp / (max || hp);
+  if (r > 0.75) return 'ще багато сил';
+  if (r > 0.4) return 'приблизно половина сил';
+  if (r > 0.15) return 'сил мало';
+  return 'ледь тримається на ногах';
 }
 
 // Перемога: знос зброї, з якої стріляли, досвід, бій займає трохи часу.

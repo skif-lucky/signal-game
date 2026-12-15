@@ -6,6 +6,7 @@
 // («Вдягнути», «На пояс», «У рюкзак», «У контейнер», «На склад»,
 // «Використати», «Викласти тут» у вилазці, «Викинути» в укритті). Для стопки можна обрати, скільки перекласти.
 
+import { itemInfo } from '../logic/item-info.js';
 import { el, button } from './dom.js';
 import {
   moveItem, backpackToStash, carriedWeight, maxCarryWeight, overloadLimit,
@@ -197,6 +198,7 @@ function actions(ctx, item, from) {
   const d = content.catalog[item.id];
   const panel = el('div', 'inv-actions');
   const inShelter = !state.raid;
+  panel.append(infoBlock(content, item));
 
   if (item.qty > 1) {
     const q = el('div', 'row three');
@@ -255,6 +257,24 @@ function actions(ctx, item, from) {
     panel.append(c);
   }
   return panel;
+}
+
+// Що це за предмет: опис, що дає, де знадобиться (картка предмета).
+export const USES_SHOWN = 5;
+export function infoBlock(content, item) {
+  const info = itemInfo(item.id, content);
+  const box = el('div', 'item-info');
+  if (!info) return box;
+  box.append(el('p', 'item-info-head', `${info.category} · ${String(info.weight).replace('.', ',')} кг${info.price ? ` · ~${info.price} кр.` : ''}`));
+  if (info.description) box.append(el('p', 'item-info-text', info.description));
+  if (item.condition !== undefined) box.append(el('p', 'small', `Стан: ${item.condition}/${item.maxCondition}`));
+  for (const line of info.effects) box.append(el('p', 'small', `• ${line}`));
+  if (info.uses.length > 0) {
+    box.append(el('p', 'item-info-head', 'ЗНАДОБИТЬСЯ'));
+    for (const u of info.uses.slice(0, USES_SHOWN)) box.append(el('p', 'small muted', `— ${u}`));
+    if (info.uses.length > USES_SHOWN) box.append(el('p', 'small muted', `…і ще ${info.uses.length - USES_SHOWN}`));
+  }
+  return box;
 }
 
 // Скинути вибір (наприклад, при виході з екрана).
