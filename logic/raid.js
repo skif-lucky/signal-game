@@ -17,6 +17,7 @@ import { cloneState } from './state.js';
 import { ContentError } from './content.js';
 import { passTime } from './actions.js';
 import { previewTime } from './time.js';
+import { traumaStepFactor } from './traumas.js';
 
 export const DANGER_LEVELS = ['safe', 'medium', 'danger'];
 export const DANGER_NAMES = { safe: 'безпечна', medium: 'середня', danger: 'небезпечна' };
@@ -154,9 +155,11 @@ export function isRevealed(raid, cell) {
   return raid.revealed.includes(key(cell));
 }
 
-// Скільки хвилин займе крок у поточному режимі (показується до кроку, ЧАС-01).
-export function stepMinutes(mode) {
-  return mode === 'careful' ? Math.round(STEP_MINUTES * CAREFUL_TIME_FACTOR) : STEP_MINUTES;
+// Скільки хвилин займе крок у режимі mode (показується до кроку, ЧАС-01).
+// state — щоб урахувати перелом ноги (SPEC ПРС-04); можна не передавати.
+export function stepMinutes(mode, state = null) {
+  const base = mode === 'careful' ? STEP_MINUTES * CAREFUL_TIME_FACTOR : STEP_MINUTES;
+  return Math.round(base * (state ? traumaStepFactor(state) : 1));
 }
 
 // ---------- Дії вилазки ----------
@@ -196,7 +199,7 @@ export function move(state, locations, to, ctx = {}) {
   const next = cloneState(state);
   next.raid.cell = [...to];
   reveal(next.raid, location);
-  const r = passTime(next, stepMinutes(next.raid.mode), ctx);
+  const r = passTime(next, stepMinutes(next.raid.mode, state), ctx);
   return { ok: true, state: r.state, events: r.events };
 }
 
@@ -248,5 +251,5 @@ export function returnHome(state, locations, ctx = {}) {
 
 // Що станеться з часом після кроку — для показу на кнопці.
 export function previewStep(state) {
-  return previewTime(state, stepMinutes(state.raid?.mode));
+  return previewTime(state, stepMinutes(state.raid?.mode, state));
 }

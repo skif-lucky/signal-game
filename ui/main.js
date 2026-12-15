@@ -18,6 +18,7 @@ import {
 import { exportReminderDue } from '../logic/transfer.js';
 import { previewTime, describeTime, formatDuration } from '../logic/time.js';
 import { describeStatus } from '../logic/status.js';
+import { TRAUMA_NAMES, painkillerActive } from '../logic/traumas.js';
 import {
   startRaid, move, setMode, travelLink, returnHome, canReturnHome, refreshUnlocks, lockReason,
   zoneAt, linkAt, isRevealed, isAdjacent, cellName, previewStep, DANGER_NAMES,
@@ -41,6 +42,14 @@ let importSlot = null; // у який слот зараз відкрито ім�
 let content = null; // довідники з папки content/ (завантажуються на старті)
 
 const nowIso = () => new Date().toISOString();
+
+// Стан персонажа: показники й травми (SPEC ПРС-02, ПРС-04).
+function statusLines(card) {
+  card.append(el('p', null, describeStatus(current)));
+  const traumas = current.player.traumas.map((t) => TRAUMA_NAMES[t.type]);
+  if (painkillerActive(current)) traumas.push('діє знеболювальне');
+  if (traumas.length > 0) card.append(el('p', 'danger small', traumas.join(' · ')));
+}
 
 function showMessage(container) {
   if (message) container.append(el('p', 'notice', message));
@@ -169,7 +178,7 @@ function renderGame() {
 
   const card = el('div', 'card');
   card.append(el('p', 'big', describeTime(current)));
-  card.append(el('p', null, describeStatus(current)));
+  statusLines(card);
   card.append(el('p', 'muted small', 'В укритті ігровий час стоїть.'));
   app.append(card);
 
@@ -214,7 +223,7 @@ function renderRaid() {
 
   const card = el('div', 'card');
   card.append(el('p', 'big', describeTime(current)));
-  card.append(el('p', null, describeStatus(current)));
+  statusLines(card);
   app.append(card);
 
   // Сітка локації: відкриті клітинки, зони, гравець. Тиснеш на сусідню — крок.
@@ -286,6 +295,8 @@ const EVENT_TEXT = {
   dehydrated: 'Зневоднення: втрачаєте здоров’я.',
   death: 'Ви загинули.',
   home: 'Ви повернулися в укриття.',
+  bleedStopped: 'Кровотеча зупинилася.',
+  painkillerEnded: 'Знеболювальне перестало діяти.',
 };
 
 const ctx = () => ({ catalog: content.catalog });

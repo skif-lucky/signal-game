@@ -1,0 +1,8 @@
+id;minutes;hp;satiety;water;bleed;splint;painkillerMinutes;note
+bandage;2;0;0;0;light;ні;0;Зупиняє легку кровотечу. 📝 усі числа — чернетка
+tourniquet;1;0;0;0;heavy;ні;0;Важка кровотеча → легка (далі потрібен бинт)
+splint;5;0;0;0;;так;0;Знімає перелом
+medkit;5;30;0;0;light;ні;0;+30 ХП і зупиняє легку кровотечу
+painkiller;1;0;0;0;;ні;120;Приглушує штрафи від травм на 2 год
+canned_food;10;0;35;-5;;ні;0;
+water_bottle;2;0;0;40;;ні;0;
