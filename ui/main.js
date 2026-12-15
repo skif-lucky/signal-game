@@ -481,28 +481,29 @@ function renderRaid() {
     app.append(box);
   }
 
-  // Обшук зони і знахідки (B15).
-  if (zone) {
+  // Обшук зони, знахідки й викладене гравцем (B15, ІНВ-05).
+  // Поза зонами картка є лише тоді, коли тут щось лежить.
+  const pile = lootHere(current, content.locations);
+  if (zone || pile.length > 0) {
     const box = el('div', 'card slot');
-    box.append(el('p', 'label', 'ОБШУК'));
-    if (!isSearched(current, content.locations)) {
+    box.append(el('p', 'label', zone ? 'ОБШУК' : 'НА ЗЕМЛІ'));
+    const searched = !zone || isSearched(current, content.locations);
+    if (!searched) {
       box.append(button(`Обшукати (${formatDuration(SEARCH_MINUTES)})`, () => doAction((s) => searchZone(s, ctx()))));
-    } else {
-      const pile = lootHere(current, content.locations);
-      if (pile.length === 0) box.append(el('p', 'muted', 'Тут більше нічого немає.'));
-      pile.forEach((item, i) => {
-        const row = el('div', 'row between');
-        const d = content.catalog[item.id];
-        const extra = item.condition !== undefined ? ` · стан ${item.condition}/${item.maxCondition}` : '';
-        row.append(el('p', null, `${d.name} ×${item.qty}${extra}`));
-        row.append(button('Взяти', () => takeOrSwap(i), 'btn btn-ghost'));
-        box.append(row);
-      });
-      if (pile.length > 1) box.append(button('Взяти все', () => { swapFor = null; doAction((s) => takeLoot(s, ctx())); }));
-      // Не влазить — вибрати, що викласти з рюкзака замість знахідки.
-      if (swapFor !== null && pile[swapFor]) box.append(renderSwap(pile[swapFor]));
-      else swapFor = null;
     }
+    if (searched && pile.length === 0) box.append(el('p', 'muted', 'Тут більше нічого немає.'));
+    pile.forEach((item, i) => {
+      const row = el('div', 'row between');
+      const d = content.catalog[item.id];
+      const extra = item.condition !== undefined ? ` · стан ${item.condition}/${item.maxCondition}` : '';
+      row.append(el('p', null, `${d.name} ×${item.qty}${extra}`));
+      row.append(button('Взяти', () => takeOrSwap(i), 'btn btn-ghost'));
+      box.append(row);
+    });
+    if (pile.length > 1) box.append(button('Взяти все', () => { swapFor = null; doAction((s) => takeLoot(s, ctx())); }));
+    // Не влазить — вибрати, що викласти з рюкзака замість знахідки.
+    if (swapFor !== null && pile[swapFor]) box.append(renderSwap(pile[swapFor]));
+    else swapFor = null;
     app.append(box);
   }
 
@@ -580,6 +581,7 @@ const EVENT_TEXT = {
   hideFailed: 'Сховатися не вдалося — вас помітили.',
   notAllTaken: 'Усе не влізло: решта лишилася тут.',
   swapped: 'Обміняли: викладене лежить тут.',
+  dropped: 'Викладено тут. Можна забрати до кінця вилазки.',
   maxHpRestored: 'Травми вилікувано: максимум здоров’я відновився.',
   painkillerEnded: 'Знеболювальне перестало діяти.',
 };

@@ -18,7 +18,7 @@ import { ContentError } from './content.js';
 import { restoreRng } from './rng.js';
 import { rollLoot } from './loot.js';
 import { passTime } from './actions.js';
-import { addItem } from './inventory.js';
+import { addItem, dropItem } from './inventory.js';
 import { zoneAt } from './raid.js';
 import { rollSpotted } from './evade.js';
 
@@ -144,11 +144,19 @@ export function isSearched(state, locations) {
   return Boolean(zone) && state.raid.searched.includes(zoneKey(state.raid, zone));
 }
 
-// Знахідки, що лежать у поточній зоні.
-export function lootHere(state, locations) {
+// Ключ місця, де лежать речі: зона (якщо гравець у зоні) або просто клітинка
+// карти — туди потрапляє викладене поза зонами (ІНВ-05).
+function groundKey(state, locations) {
   const zone = currentZone(state, locations);
-  if (!zone) return [];
-  return state.raid.zoneLoot?.[zoneKey(state.raid, zone)] ?? [];
+  if (zone) return zoneKey(state.raid, zone);
+  const [x, y] = state.raid.cell;
+  return `${state.raid.location}/@${x},${y}`;
+}
+
+// Речі, що лежать тут: знахідки зони й викладене гравцем.
+export function lootHere(state, locations) {
+  if (!state.raid) return [];
+  return state.raid.zoneLoot?.[groundKey(state, locations)] ?? [];
 }
 
 // Обшукати зону. ctx = { catalog, loot, enemies, locations }.
@@ -167,7 +175,8 @@ export function searchZone(state, ctx) {
   const items = withCondition(rng, ctx.catalog, rollZoneLoot(rng, ctx.loot, location.lootType, zone.danger));
   const foes = rollEnemies(rng, ctx.enemies, location.id, zone.danger);
   next.raid.searched.push(key);
-  next.raid.zoneLoot = { ...(next.raid.zoneLoot ?? {}), [key]: items };
+  // Викладене тут раніше гравцем не зникає — знахідки додаються до нього.
+  next.raid.zoneLoot = { ...(next.raid.zoneLoot ?? {}), [key]: [...(next.raid.zoneLoot?.[key] ?? []), ...items] };
   // Хто кого помітив першим (УНК-01, 02).
   if (foes.length > 0) next.raid.encounter = { zone: key, enemies: foes, spotted: rollSpotted(rng, next) };
   next.rng = rng.getState();
@@ -183,9 +192,7 @@ export function searchZone(state, ctx) {
 export function takeLoot(state, ctx, index) {
   if (!state.raid) return fail('Ви в укритті');
   if (state.raid.encounter) return fail('Спершу розберіться з ворогами');
-  const zone = currentZone(state, ctx.locations);
-  if (!zone) return fail('Тут нічого немає');
-  const key = zoneKey(state.raid, zone);
+  const key = groundKey(state, ctx.locations);
   const pile = state.raid.zoneLoot?.[key] ?? [];
   const indexes = index === undefined ? pile.map((_, i) => i) : [index];
   if (indexes.length === 0 || indexes.some((i) => !pile[i])) return fail('Тут нічого немає');
@@ -214,16 +221,14 @@ export function takeLoot(state, ctx, index) {
   return { ok: true, state: next, events: left.length > 0 ? ['notAllTaken'] : [], note: error };
 }
 
-// Обміняти: викласти стопку з рюкзака (backpackIndex) у цю зону і взяти
+// Обміняти: викласти стопку з рюкзака (backpackIndex) тут (у зоні чи на клітинці) і взяти
 // знахідку (lootIndex) — коли рюкзак повний або завелика вага (ІНВ-05).
 // Викладене лишається в зоні: його можна забрати назад до кінця вилазки.
 // Якщо знахідка не влазить навіть після обміну — нічого не змінюється.
 export function swapLoot(state, ctx, lootIndex, backpackIndex) {
   if (!state.raid) return fail('Ви в укритті');
   if (state.raid.encounter) return fail('Спершу розберіться з ворогами');
-  const zone = currentZone(state, ctx.locations);
-  if (!zone) return fail('Тут нічого немає');
-  const key = zoneKey(state.raid, zone);
+  const key = groundKey(state, ctx.locations);
   const pile = state.raid.zoneLoot?.[key] ?? [];
   const wanted = pile[lootIndex];
   if (!wanted) return fail('Тут нічого немає');
@@ -239,4 +244,23 @@ export function swapLoot(state, ctx, lootIndex, backpackIndex) {
   left.push({ ...dropped });
   out.raid.zoneLoot[key] = left;
   return { ok: true, state: out, events: ['swapped'] };
+}
+
+// Викласти предмет (або частину стопки) тут: у вилазці він лягає в зону чи на
+// клітинку і його можна підняти назад до кінця вилазки (ІНВ-05).
+// В укритті — просто викинути (предмет зникає).
+// from = { place, index } — як у dropItem.
+export function dropHere(state, ctx, from, qty) {
+  const r = dropItem(state, from, qty);
+  if (!r.ok || !state.raid) return r;
+  const next = r.state;
+  const key = groundKey(next, ctx.locations);
+  const pile = [...(next.raid.zoneLoot?.[key] ?? [])];
+  // Така сама стопка без стану вже лежить — докладаємо до неї.
+  const same = r.item.condition === undefined
+    ? pile.findIndex((x) => x.id === r.item.id && x.condition === undefined) : -1;
+  if (same >= 0) pile[same] = { ...pile[same], qty: pile[same].qty + r.item.qty };
+  else pile.push(r.item);
+  next.raid.zoneLoot = { ...(next.raid.zoneLoot ?? {}), [key]: pile };
+  return { ok: true, state: next, events: ['dropped'] };
 }

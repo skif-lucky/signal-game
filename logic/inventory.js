@@ -402,7 +402,7 @@ export function countItem(state, id, places = CARRIED) {
 }
 
 // Викинути предмет (або частину стопки). Холодну зброю викинути не можна (БІЙ-02а).
-// from = { place, index }. Повертає { ok, state } або { ok: false, error }.
+// from = { place, index }. Повертає { ok, state, item } (item — викинуте) або { ok: false, error }.
 export function dropItem(state, from, qty) {
   if (!PLACES.includes(from?.place)) return fail(`Невідоме місце «${from?.place}»`);
   if (from.place === 'stash' && inRaid(state)) return fail('Склад доступний лише в укритті');
@@ -410,7 +410,7 @@ export function dropItem(state, from, qty) {
   const next = cloneState(state);
   const taken = takeFrom(next, from, qty);
   if (taken.error) return fail(taken.error);
-  return { ok: true, state: next };
+  return { ok: true, state: next, item: taken.item };
 }
 
 // Покласти все з рюкзака на склад (лише в укритті). Що не влізло — лишається в рюкзаку.

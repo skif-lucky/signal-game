@@ -4,16 +4,17 @@
 //
 // Як користуватися: торкнутися предмета → під ним з'являються дії
 // («Вдягнути», «На пояс», «У рюкзак», «У контейнер», «На склад»,
-// «Використати», «Викинути»). Для стопки можна обрати, скільки перекласти.
+// «Використати», «Викласти тут» у вилазці, «Викинути» в укритті). Для стопки можна обрати, скільки перекласти.
 
 import { el, button } from './dom.js';
 import {
-  moveItem, dropItem, backpackToStash, carriedWeight, maxCarryWeight, overloadLimit,
+  moveItem, backpackToStash, carriedWeight, maxCarryWeight, overloadLimit,
   backpackSlotCount, containerLimits, containerWeight, stashSlotCount, stackWeight,
 } from '../logic/inventory.js';
 import { useItem } from '../logic/use-item.js';
 import { BELT_SLOTS } from '../logic/state.js';
 import { meleeId } from '../logic/combat.js';
+import { dropHere } from '../logic/search.js';
 
 const SLOT_NAMES = {
   weapon1: 'Зброя 1', weapon2: 'Зброя 2', melee: 'Холодна', armor: 'Броня', helmet: 'Шолом',
@@ -172,14 +173,25 @@ function actions(ctx, item, from) {
   }
   panel.append(btns);
 
-  // Викинути — з підтвердженням: предмет пропаде назавжди.
+  // У вилазці — «Викласти тут»: предмет лягає в зону чи на клітинку,
+  // його можна підняти назад (ІНВ-05). Холодна зброя завжди з вами.
+  if (state.raid) {
+    if (!(from.place === 'equipment' && from.index === 'melee')) {
+      const n = chosenQty(item);
+      panel.append(button(`Викласти тут${n > 1 ? ` ×${n}` : ''}`,
+        () => act(ctx, (s) => dropHere(s, ctx.gameCtx, from, n)), 'btn btn-ghost'));
+    }
+    return panel;
+  }
+
+  // В укритті — викинути з підтвердженням: предмет пропаде назавжди.
   if (!confirmDrop) {
     panel.append(button('Викинути…', () => { confirmDrop = true; ctx.rerender(); }, 'btn btn-danger'));
   } else {
     const n = chosenQty(item);
     const c = el('div', 'row');
     c.append(el('p', 'danger small', `Викинути «${d.name}»${n > 1 ? ` ×${n}` : ''}? Предмет зникне.`));
-    c.append(button('Так, викинути', () => act(ctx, (s) => dropItem(s, from, n)), 'btn btn-danger'));
+    c.append(button('Так, викинути', () => act(ctx, (s) => dropHere(s, ctx.gameCtx, from, n)), 'btn btn-danger'));
     c.append(button('Ні', () => { confirmDrop = false; ctx.rerender(); }, 'btn btn-ghost'));
     panel.append(c);
   }
