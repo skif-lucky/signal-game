@@ -9,7 +9,8 @@
 //
 // Шанс влучання = точність зброї × патрона × стану зброї
 //               × К_дистанції × К_видимості × К_стану (голод, спрага, перелом руки).
-// К_навички додамо з навичками (B33), черги й дріб — у B18, кілька ворогів
+//               × К_навички (skillLevel; самі навички з'являться в B33).
+// Черги й дріб розлітаються за напрямками (spreadShots, B18). Кілька ворогів
 // з безпечним напрямком — у B19, частини тіла — у B20, гранати — у B21.
 //
 // Пачка патронів (БІЙ-01): на бій — одна пачка на кожну зброю, з якої
@@ -45,6 +46,15 @@ export const BULLET_BLEED_CHANCE = 0.15; // влучання кулі → лег
 export const KNIFE_STRAY_CHANCE = 0.3; // ніж, напрямок не вгадано: шанс, що один удар зачепить
 export const DEFAULT_MELEE = 'axe'; // поки гравець не обрав холодну зброю (БІЙ-02а)
 export const FIGHT_MINUTES = 5; // скільки ігрового часу займає бій
+// Черги й дріб (БІЙ-09, 10, 10а):
+export const AUTO_CLASSES = ['smg', 'rifle', 'mg']; // автоматичний вогонь (дробовик — дріб, без магазину)
+export const BURST_MAIN_SHARE = 0.6; // 10 куль → 6 в обраний напрямок, по 2 в інші
+export const BURST_SKILL_SHARE = 0.2; // навичка 1,0 → 8 з 10 в обраний напрямок
+export const STRAY_ACCURACY = 0.5; // розлітні кулі влучають гірше за прицільні
+export const EXTENDED_MAG_SHOTS = 4; // збільшений магазин: 10 → 14 куль
+export const SINGLE_SKILL_BONUS = 0.2; // одиночний постріл: навичка 1,0 → точність ×1,2
+export const START_ACCURACY = 5; // стартова характеристика «Точність» (ПРС-09)
+export const SKILL_PER_POINT = 0.02; // кожен пункт понад старт — +0,02 навички
 export const ENEMY_ARMOR_CONDITION = 100; // стан броні ворога на початку бою
 
 const fail = (error) => ({ ok: false, error });
@@ -272,11 +282,16 @@ export function fightTurn(state, ctx, choice) {
     } else if (hits === 0) {
       log.push(intent.pos === choice.dir ? `Промах: ${name} ${DIRECTION_NAMES[intent.pos]}.` : `${name} відходить ${DIRECTION_NAMES[intent.pos]} — повз.`);
     }
-    for (let i = 0; i < hits; i++) {
+    let total = 0;
+    for (let i = 0; i < hits && foe.hp > 0; i++) {
       const h = hitDamage({ weapon: attack.weapon, ammo: attack.pack, armor: foe.armor ?? null });
       foe.hp = Math.max(0, foe.hp - h.damage);
+      total += h.damage;
       if (foe.armor && h.armorWear) foe.armor = wearArmor(foe.armor, h.armorWear);
-      log.push(`Влучання: ${name} −${h.damage} ХП${foe.hp === 0 ? ' — повалено' : ''}.`);
+    }
+    if (hits > 0) {
+      const times = hits > 1 ? ` ×${hits}` : '';
+      log.push(`Влучання${times}: ${name} −${total} ХП${foe.hp === 0 ? ' — повалено' : ''}.`);
     }
   }
 
@@ -319,9 +334,44 @@ export function rollPlayerHits(rng, state, attack, foe, intent, dir, vis) {
     if (guessed) return countHits(rng, weapon.shots, chance);
     return rng.chance(KNIFE_STRAY_CHANCE) ? countHits(rng, 1, chance) : 0;
   }
-  if (!guessed) return 0; // Т-11: невгаданий напрямок — промах
-  // ⏳ Черги й дріб (B18): поки кожна зброя робить один постріл за хід.
-  return countHits(rng, 1, chance);
+  const n = burstSize(weapon, item);
+  const skill = skillLevel(state, weapon);
+  if (n === 1) {
+    if (!guessed) return 0; // Т-11: невгаданий напрямок одиночного пострілу — промах
+    return countHits(rng, 1, round2(Math.min(1, chance * (1 + SINGLE_SKILL_BONUS * skill))));
+  }
+  // Черга або дріб (БІЙ-09, 10): скільки куль полетіло туди, де ворог насправді.
+  const spread = spreadShots(n, dir, BURST_MAIN_SHARE + BURST_SKILL_SHARE * skill);
+  const strayChance = round2(Math.min(1, chance * STRAY_ACCURACY * (1 + skill)));
+  return countHits(rng, spread[intent.pos], guessed ? chance : strayChance);
+}
+
+// ---------- Черги й дріб (БІЙ-09, 10, 10а) ----------
+
+// Розподіл n куль: частка share — в обраний напрямок, решта порівну в два інші
+// (якщо не ділиться порівну — зайва куля в перший за порядком «ліворуч, прямо, праворуч»).
+export function spreadShots(n, dir, share = BURST_MAIN_SHARE) {
+  const main = Math.min(n, Math.round(n * share));
+  const others = DIRECTIONS.filter((d) => d !== dir);
+  const rest = n - main;
+  const first = Math.ceil(rest / 2);
+  return { [dir]: main, [others[0]]: first, [others[1]]: rest - first };
+}
+
+// Скільки куль за хід: зброя + збільшений магазин (лише для автоматичного вогню, БІЙ-10а).
+export function burstSize(weapon, item) {
+  const auto = AUTO_CLASSES.includes(weapon.class);
+  const extended = auto && (item?.mods ?? []).includes('mag_extended');
+  return weapon.shots + (extended ? EXTENDED_MAG_SHOTS : 0);
+}
+
+// Навичка 0…1 (БІЙ-10, ПРС-08): Точність понад стартову + володіння класом зброї.
+// ⏳ Навички з'являться в B33; поки у всіх 0 — і формула нічого не змінює.
+export function skillLevel(state, weapon) {
+  const p = state.player;
+  const accuracy = (p.characteristics?.accuracy ?? START_ACCURACY) - START_ACCURACY;
+  const mastery = p.skills?.[`weapon_${weapon.class}`] ?? 0;
+  return round2(Math.max(0, Math.min(1, accuracy * SKILL_PER_POINT + mastery * SKILL_PER_POINT)));
 }
 
 function countHits(rng, n, chance) {
@@ -363,14 +413,24 @@ function enemyActs(rng, state, ctx, foe, intent, dodge, vis, log) {
   }
   const ammo = basicAmmo(data.ammo, weapon);
   const chance = hitChance({ accuracy: weapon.accuracy, distance: foe.distance, range: weapon.range, visibility: vis });
-  if (intent.aim !== dodge || !rng.chance(chance)) {
+  // Одиночний постріл — лише в напрямок прицілу; черга й дріб розлітаються (БІЙ-09).
+  const n = burstSize(weapon, null);
+  const atPlayer = n === 1 ? (intent.aim === dodge ? 1 : 0) : spreadShots(n, intent.aim)[dodge];
+  const hits = countHits(rng, atPlayer, intent.aim === dodge ? chance : round2(chance * STRAY_ACCURACY));
+  if (hits === 0) {
     log.push(`${def.name} стріляє ${DIRECTION_NAMES[intent.aim]} — мимо.`);
     return s;
   }
-  const shot = hurtPlayer(s, data, weapon, ammo);
-  s = shot.state;
-  log.push(`${def.name} влучає: −${shot.damage} ХП.`);
-  if (rng.chance(Math.min(1, BULLET_BLEED_CHANCE + (ammo?.bleedBonus ?? 0)))) {
+  let total = 0;
+  let bleed = false;
+  for (let i = 0; i < hits && !isDead(s); i++) {
+    const shot = hurtPlayer(s, data, weapon, ammo);
+    s = shot.state;
+    total += shot.damage;
+    if (rng.chance(Math.min(1, BULLET_BLEED_CHANCE + (ammo?.bleedBonus ?? 0)))) bleed = true;
+  }
+  log.push(`${def.name} влучає${hits > 1 ? ` ×${hits}` : ''}: −${total} ХП.`);
+  if (bleed && !isDead(s)) {
     s = addTrauma(s, 'bleed_light');
     log.push('Почалася кровотеча.');
   }
