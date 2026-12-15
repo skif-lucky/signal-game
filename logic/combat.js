@@ -222,6 +222,24 @@ export function weaponInSlot(state, data, slot) {
   return { weapon, item, pack };
 }
 
+// ---------- Вибір холодної зброї (БІЙ-02а) ----------
+
+// Сокира чи ніж. Міняти можна лише в укритті; холодна зброя не займає місця
+// в рюкзаку й не втрачається при смерті.
+export function chooseMelee(state, catalog, data, id) {
+  if (state.raid) return fail('Змінити холодну зброю можна лише в укритті');
+  const weapon = data.weapons[id];
+  if (!weapon || !MELEE_CLASSES.includes(weapon.class)) return fail('Це не холодна зброя');
+  if (meleeId(state) === id) return fail('Ця зброя вже обрана');
+  const next = cloneState(state);
+  next.inventory.equipment.melee = { id, qty: 1 };
+  return { ok: true, state: next, events: [] };
+}
+
+export function meleeId(state) {
+  return state.inventory.equipment.melee?.id ?? DEFAULT_MELEE;
+}
+
 // ---------- Початок бою ----------
 
 // Почати бій з ворогами, на яких натрапили (state.raid.encounter).

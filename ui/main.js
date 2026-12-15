@@ -34,7 +34,7 @@ import {
   searchZone, takeLoot, retreat, lootHere, isSearched, SEARCH_MINUTES,
 } from '../logic/search.js';
 import {
-  startFight, fightTurn, weaponInSlot, canAimParts, packsFor, DIRECTIONS, DIRECTION_NAMES, DODGE_NAMES, WEAPON_SLOTS,
+  startFight, fightTurn, weaponInSlot, canAimParts, chooseMelee, meleeId, packsFor, DIRECTIONS, DIRECTION_NAMES, DODGE_NAMES, WEAPON_SLOTS,
 } from '../logic/combat.js';
 import { carriedWeight, maxCarryWeight, backpackSlotCount } from '../logic/inventory.js';
 import { registerServiceWorker } from './pwa.js';
@@ -263,6 +263,15 @@ function renderGame() {
   card.append(el('p', 'big', describeTime(current)));
   statusLines(card);
   card.append(el('p', 'muted small', 'В укритті ігровий час стоїть.'));
+  // Холодна зброя (БІЙ-02а): завжди з собою, міняється лише в укритті.
+  const melee = el('div', 'row');
+  melee.append(el('p', 'muted small', 'Холодна зброя:'));
+  for (const id of ['axe', 'knife_bayonet']) {
+    melee.append(button(content.catalog[id].name,
+      () => doAction((s) => chooseMelee(s, content.catalog, content.combat, id)),
+      meleeId(current) === id ? 'btn' : 'btn btn-ghost'));
+  }
+  card.append(melee);
   app.append(card);
   app.append(renderModules());
 
