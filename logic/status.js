@@ -46,10 +46,12 @@ export function radiationStep(radiation) {
   return step;
 }
 
-// Максимум ХП з урахуванням радіації.
+// Максимум ХП з урахуванням радіації й травм, отриманих у вилазці
+// (player.injuryPenalty — див. logic/traumas.js, SPEC ПРС-06б).
 export function effectiveMaxHp(state) {
   const step = radiationStep(state.player.radiation);
-  return Math.max(1, state.player.maxHp - (step ? step.maxHpPenalty : 0));
+  const injury = state.player.injuryPenalty ?? 0;
+  return Math.max(1, state.player.maxHp - (step ? step.maxHpPenalty : 0) - injury);
 }
 
 // Що минуло minutes хвилин: падають ситість і вода, нараховуються

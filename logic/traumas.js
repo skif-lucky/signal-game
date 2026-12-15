@@ -38,6 +38,12 @@ export const BLEEDING = {
 export const ARM_FRACTURE_ACCURACY = 0.7;
 export const LEG_FRACTURE_STEP = 1.5;
 
+// Травма у вилазці знижує максимум ХП до кінця вилазки й лікування в
+// укритті (рішення автора 15.12.2026). 📝 На скільки за кожну травму:
+export const INJURY_MAX_HP = { bleed_light: 5, bleed_heavy: 15, fracture_arm: 10, fracture_leg: 10 };
+// 📝 Разом не більше ніж на 50.
+export const INJURY_MAX_HP_CAP = 50;
+
 export const ITEM_EFFECT_SCHEMA = {
   id: { type: 'id' },
   minutes: { type: 'int', min: 0 }, // скільки часу забирає використання
@@ -74,7 +80,22 @@ export function addTrauma(state, type) {
   } else if (!has(next, type)) {
     list.push({ type });
   }
+  // У вилазці травма знижує максимум ХП; ХП обрізається до нового максимуму.
+  if (next.raid) {
+    const p = next.player;
+    p.injuryPenalty = Math.min(INJURY_MAX_HP_CAP, (p.injuryPenalty ?? 0) + INJURY_MAX_HP[type]);
+    p.hp = Math.min(p.hp, effectiveMaxHp(next));
+  }
   return next;
+}
+
+// В укритті, коли всіх травм вилікувано, максимум ХП повертається (ПРС-06б).
+function clearInjuryPenalty(state) {
+  if (!state.raid && state.player.traumas.length === 0 && state.player.injuryPenalty) {
+    state.player.injuryPenalty = 0;
+    return true;
+  }
+  return false;
 }
 
 // Минуло minutes хвилин вилазки: кровотеча знімає ХП і воду (сама не
@@ -122,7 +143,9 @@ export function applyShelterHealing(state, now) {
   const t0 = Date.parse(now);
   const before = next.player.traumas.length;
   next.player.traumas = next.player.traumas.filter((t) => !(BLEEDING[t.type] && t.healsAt && Date.parse(t.healsAt) <= t0));
-  return { state: next, events: next.player.traumas.length < before ? ['bleedStopped'] : [] };
+  const events = next.player.traumas.length < before ? ['bleedStopped'] : [];
+  if (clearInjuryPenalty(next)) events.push('maxHpRestored');
+  return { state: next, events };
 }
 
 // Вийшли у вилазку з незагоєною кровотечею: вона знову кровить і сама не мине.
@@ -193,6 +216,7 @@ export function applyItemEffect(state, effect) {
   p.satiety = round2(Math.min(100, Math.max(0, p.satiety + effect.satiety)));
   p.water = round2(Math.min(100, Math.max(0, p.water + effect.water)));
 
+  if (useful && clearInjuryPenalty(next)) events.push('maxHpRestored');
   if (!useful) {
     if (effect.bleed === 'light' && has(state, 'bleed_heavy')) {
       return { ok: false, error: 'Важку кровотечу бинт не зупинить: спершу джгут' };

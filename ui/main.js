@@ -181,7 +181,9 @@ function checkShelterHealing() {
   if (r.events.length === 0) return;
   const saved = autosave(storage, r.state, nowIso());
   current = saved.ok ? saved.state : r.state;
-  message = 'Кровотеча зупинилася.';
+  message = r.events.includes('maxHpRestored')
+    ? 'Кровотеча зупинилася. Травми вилікувано: максимум здоров’я відновився.'
+    : 'Кровотеча зупинилася.';
 }
 
 function renderGame() {
@@ -323,6 +325,7 @@ const EVENT_TEXT = {
   death: 'Ви загинули.',
   home: 'Ви повернулися в укриття.',
   bleedStopped: 'Кровотеча зупинилася.',
+  maxHpRestored: 'Травми вилікувано: максимум здоров’я відновився.',
   painkillerEnded: 'Знеболювальне перестало діяти.',
 };
 
