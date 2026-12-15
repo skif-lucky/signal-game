@@ -30,6 +30,7 @@ import { isNight } from './time.js';
 import { changeStat, addRadiation, isDead } from './status.js';
 import { addTrauma, hasTrauma, painkillerActive, applyItemEffect, LEG_FRACTURE_STEP } from './traumas.js';
 import { passTime, conditionFactor } from './actions.js';
+import { gainRaidXp } from './death.js';
 
 export const DIRECTIONS = ['left', 'center', 'right'];
 export const DIRECTION_NAMES = { left: 'ліворуч', center: 'прямо', right: 'праворуч' };
@@ -678,14 +679,16 @@ function enemyActs(rng, state, ctx, foe, intent, dodge, safe, vis, log) {
     return s;
   }
   let total = 0;
+  let applied = 0;
   let bleed = false;
   for (let i = 0; i < hits && !isDead(s); i++) {
     const shot = hurtPlayer(s, data, weapon, ammo);
     s = shot.state;
     total += shot.damage;
+    applied += 1;
     if (rng.chance(Math.min(1, BULLET_BLEED_CHANCE + (ammo?.bleedBonus ?? 0)))) bleed = true;
   }
-  log.push(`${def.name} влучає${hits > 1 ? ` ×${hits}` : ''}: −${total} ХП.`);
+  log.push(`${def.name} влучає${applied > 1 ? ` ×${applied}` : ''}: −${total} ХП.`);
   if (bleed && !isDead(s)) {
     s = addTrauma(s, 'bleed_light');
     log.push('Почалася кровотеча.');
@@ -714,7 +717,7 @@ function finishFight(state, ctx, log) {
     const weapon = ctx.combat.weapons[item?.id];
     if (item?.condition !== undefined && weapon) item.condition = Math.max(0, item.condition - weapon.wearPerFight);
   }
-  s.player.xp += c.enemies.reduce((sum, f) => sum + (ctx.enemies[f.id].xp ?? 0), 0);
+  gainRaidXp(s, c.enemies.reduce((sum, f) => sum + (ctx.enemies[f.id].xp ?? 0), 0)); // зарахується після вилазки
   s.raid.combat = null;
   s.raid.encounter = null;
   const t = passTime(s, FIGHT_MINUTES, ctx);

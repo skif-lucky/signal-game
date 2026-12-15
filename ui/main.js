@@ -28,6 +28,8 @@ import {
 } from '../logic/raid.js';
 import { loadContent } from './content-loader.js';
 import { hide, ambush, flee, hideChance } from '../logic/evade.js';
+import { wakeUp, deathMarkHere, takeDeathItems, isWeakened } from '../logic/death.js';
+import { isDead } from '../logic/status.js';
 import {
   moduleLevel, upgradeInfo, startUpgrade, completeUpgrades, upgradeMinutesLeft,
 } from '../logic/shelter.js';
@@ -65,6 +67,7 @@ function statusLines(card) {
     return left === null ? TRAUMA_NAMES[t.type] : `${TRAUMA_NAMES[t.type]} (мине за ${left} хв)`;
   });
   if (painkillerActive(current)) traumas.push('діє знеболювальне');
+  if (isWeakened(current)) traumas.push(`ослаблений до дня ${current.player.weakenedUntilDay}`);
   if (traumas.length > 0) card.append(el('p', 'danger small', traumas.join(' · ')));
 }
 
@@ -320,6 +323,10 @@ function renderRaid() {
   statusLines(card);
   app.append(card);
 
+  if (isDead(current)) {
+    renderDeath(raid.combat?.log ?? []);
+    return;
+  }
   if (raid.combat) {
     renderFight();
     return;
@@ -341,7 +348,10 @@ function renderRaid() {
       if (!open) b.classList.add('fog');
       if (here) b.classList.add('here');
       if (zone) b.classList.add(`zone-${zone.danger}`);
-      b.textContent = here ? '●' : zone ? (zone.exit ? '⇱' : ZONE_ICON[zone.danger]) : (open && linkAt(loc, cell) ? '⇄' : '');
+      const mark = current.world.deathMark;
+      const marked = mark && mark.location === raid.location && mark.cell[0] === x && mark.cell[1] === y;
+      if (marked) b.classList.add('death-mark');
+      b.textContent = here ? '●' : marked ? '✝' : zone ? (zone.exit ? '⇱' : ZONE_ICON[zone.danger]) : (open && linkAt(loc, cell) ? '⇄' : '');
       b.title = `${cellName(cell)}${zone ? ` · ${zone.name} (${DANGER_NAMES[zone.danger]})` : ''}`;
       if (isAdjacent(raid.cell, cell)) {
         b.classList.add('reach');
@@ -409,6 +419,15 @@ function renderRaid() {
     return;
   }
 
+  // Місце загибелі (ПРС-07): забрати частину втрачених речей.
+  if (deathMarkHere(current)) {
+    const box = el('div', 'card slot');
+    box.append(el('p', 'label', 'МІСЦЕ ЗАГИБЕЛІ'));
+    for (const it of current.world.deathMark.items) box.append(el('p', 'small', `${content.catalog[it.id].name} ×${it.qty}`));
+    box.append(button('Забрати речі', () => doAction((s) => takeDeathItems(s, ctx()))));
+    app.append(box);
+  }
+
   // Обшук зони і знахідки (B15).
   if (zone) {
     const box = el('div', 'card slot');
@@ -450,6 +469,8 @@ const EVENT_TEXT = {
   fightStarted: 'Бій почався.',
   victory: 'Перемога.',
   dead: 'Ви загинули.',
+  wokeUp: 'Ви прокинулися в укритті через кілька днів. Ви ослаблені: максимум здоров’я менший.',
+  deathItemsTaken: 'Ви забрали свої речі.',
   upgradeStarted: 'Покращення почалося. Воно йде і тоді, коли гра закрита.',
   upgradeDone: 'Покращення завершено.',
   season: 'Змінилася пора року.',
@@ -501,6 +522,18 @@ function doAction(action) {
   renderGame();
 }
 
+// ---------- Смерть (B27, ПРС-07) ----------
+
+function renderDeath(log) {
+  const box = el('div', 'card slot');
+  box.append(el('p', 'label danger', 'ВИ ЗАГИНУЛИ'));
+  for (const line of log) box.append(el('p', 'small', line));
+  box.append(el('p', 'small', 'Рюкзак, пояс і спорядження втрачено. Склад, захищений контейнер і холодна зброя — на місці. '
+    + 'Частину речей можна знайти на місці загибелі в наступній вилазці сюди ж.'));
+  box.append(button('Прокинутися в укритті', () => doAction((s) => wakeUp(s, ctx()))));
+  app.append(box);
+}
+
 // ---------- Екран 4: бій (B17) ----------
 
 // Вибір гравця на цей хід: ціль і ухилення. Дія — кнопкою.
@@ -511,12 +544,6 @@ function renderFight() {
   const box = el('div', 'card slot');
   box.append(el('p', 'label danger', `БІЙ · ХІД ${combat.turn}`));
 
-  if (combat.result === 'dead') {
-    for (const line of combat.log) box.append(el('p', 'small', line));
-    box.append(el('p', 'danger', 'Ви загинули. ⏳ Смерть і прокидання в укритті — завдання B27.'));
-    app.append(box);
-    return;
-  }
 
   // Журнал минулого ходу.
   if (combat.log.length > 0) {

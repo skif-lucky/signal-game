@@ -48,10 +48,14 @@ export function radiationStep(radiation) {
 
 // Максимум ХП з урахуванням радіації й травм, отриманих у вилазці
 // (player.injuryPenalty — див. logic/traumas.js, SPEC ПРС-06б).
+// «Ослаблений» після смерті (ПРС-07, 📝): −20 до максимуму ХП, поки не мине кілька ігрових днів.
+export const WEAKENED_MAX_HP = 20;
+
 export function effectiveMaxHp(state) {
   const step = radiationStep(state.player.radiation);
   const injury = state.player.injuryPenalty ?? 0;
-  return Math.max(1, state.player.maxHp - (step ? step.maxHpPenalty : 0) - injury);
+  const weakened = (state.player.weakenedUntilDay ?? 0) > state.time.day ? WEAKENED_MAX_HP : 0;
+  return Math.max(1, state.player.maxHp - (step ? step.maxHpPenalty : 0) - injury - weakened);
 }
 
 // Що минуло minutes хвилин: падають ситість і вода, нараховуються

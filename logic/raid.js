@@ -18,6 +18,7 @@ import { ContentError } from './content.js';
 import { passTime } from './actions.js';
 import { previewTime } from './time.js';
 import { traumaStepFactor, stopShelterHealing } from './traumas.js';
+import { settleRaidXp, onRaidStart, onRaidEnd } from './death.js';
 
 export const DANGER_LEVELS = ['safe', 'medium', 'danger'];
 export const DANGER_NAMES = { safe: 'безпечна', medium: 'середня', danger: 'небезпечна' };
@@ -181,7 +182,9 @@ export function startRaid(state, locations, locationId, ctx = {}) {
     searched: [],
     visited: [location.id],
     startedAt: { ...state.time },
+    xp: 0, // досвід вилазки: зараховується при поверненні (при смерті — 40%)
   };
+  onRaidStart(next); // позначка місця загибелі — лише на наступну вилазку в ту саму локацію
   reveal(next.raid, location);
   const r = passTime(next, location.travelMinutes, ctx);
   return { ok: true, state: r.state, events: r.events };
@@ -245,8 +248,10 @@ export function returnHome(state, locations, ctx = {}) {
   const location = locations[state.raid.location];
   const r = passTime(state, location.travelMinutes, ctx);
   const next = cloneState(r.state);
+  const xp = settleRaidXp(next, false);
+  onRaidEnd(next);
   next.raid = null;
-  return { ok: true, state: next, events: [...r.events, 'home'] };
+  return { ok: true, state: next, events: [...r.events, 'home'], xp };
 }
 
 // Що станеться з часом після кроку — для показу на кнопці.
