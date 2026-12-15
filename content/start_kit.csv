@@ -1,0 +1,8 @@
+place;slot;id;qty;note
+equipment;backpack;backpack_small;1;📝 Стартовий набір для тесту — склад можна міняти
+equipment;weapon1;pistol_9;1;
+belt;;medkit;2;
+backpack;;ammo_9;40;Дві пачки по 20
+backpack;;bandage;3;
+backpack;;canned_food;1;
+backpack;;water_bottle;1;

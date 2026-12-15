@@ -47,6 +47,7 @@ import { openStorage } from './storage.js';
 import { el, button, formatDate } from './dom.js';
 import { renderExportPanel, renderImportPanel } from './transfer-ui.js';
 import { renderInventory, resetInventorySelection } from './inventory-ui.js';
+import { giveStartKit } from '../logic/start-kit.js';
 
 const app = document.getElementById('app');
 const versionEl = document.getElementById('build-info');
@@ -153,7 +154,8 @@ function confirmRestore(slot) {
 function startNewGame(slot) {
   screen = 'main';
   const fresh = createNewState({ seed: newSeed(), now: nowIso() });
-  const state = refreshUnlocks(fresh, content.locations).state; // стартові локації
+  const opened = refreshUnlocks(fresh, content.locations).state; // стартові локації
+  const state = giveStartKit(opened, content.catalog, content.startKit).state; // стартовий набір (📝 для тесту)
   const r = saveToSlot(storage, slot, state, nowIso());
   if (!r.ok) {
     message = r.error;
@@ -321,6 +323,10 @@ function renderGame() {
       meleeId(current) === id ? 'btn' : 'btn btn-ghost'));
   }
   card.append(melee);
+  // Ігри, початі до появи стартового набору, можуть отримати його один раз.
+  if (!current.startKitGiven) {
+    card.append(button('Отримати стартовий набір', () => doAction((s) => giveStartKit(s, content.catalog, content.startKit))));
+  }
   app.append(card);
   app.append(renderModules());
 
@@ -517,6 +523,7 @@ const EVENT_TEXT = {
   dead: 'Ви загинули.',
   wokeUp: 'Ви прокинулися в укритті через кілька днів. Ви ослаблені: максимум здоров’я менший.',
   deathItemsTaken: 'Ви забрали свої речі.',
+  startKit: 'Стартовий набір у вас: рюкзак, пістолет, патрони, аптечки, бинти, їжа й вода. Подивіться в «Інвентар».',
   upgradeStarted: 'Покращення почалося. Воно йде і тоді, коли гра закрита.',
   upgradeDone: 'Покращення завершено.',
   season: 'Змінилася пора року.',
