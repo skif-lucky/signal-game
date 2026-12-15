@@ -402,7 +402,7 @@ function renderRaid() {
       if (e.hint) foes.append(el('p', 'muted small', e.hint));
     }
     // Хто помітив першим (УНК-01, 02).
-    const fresh = () => { fightChoice = { target: 0, dodge: 'center', part: 'torso' }; };
+    const fresh = () => { fightChoice = { target: 0, dodge: 'center', part: 'torso', act: null }; };
     const row = el('div', 'row');
     if (raid.encounter.spotted === 'player') {
       foes.append(el('p', 'small', 'Вас ще не помітили.'));
@@ -537,7 +537,11 @@ function renderDeath(log) {
 // ---------- Екран 4: бій (B17) ----------
 
 // Вибір гравця на цей хід: ціль і ухилення. Дія — кнопкою.
-let fightChoice = { target: 0, dodge: 'center', part: 'torso' };
+// Вибір гравця на цей хід: ціль, ухилення, частина тіла й основна дія (act).
+// Хід виконується лише кнопкою «Зробити хід».
+let fightChoice = { target: 0, dodge: 'center', part: 'torso', act: null };
+
+const actKey = (a) => (a ? `${a.action}:${a.dir ?? ''}:${a.slot ?? ''}` : '');
 
 function renderFight() {
   const combat = current.raid.combat;
@@ -596,12 +600,14 @@ function renderFight() {
     box.append(partRow);
   }
 
-  // Основна дія.
-  const turn = (choice) => doAction((s) => fightTurn(s, ctx(), { ...choice, dodge: fightChoice.dodge }));
+  // Основна дія: торкання лише позначає вибір.
+  const pick = (act) => { fightChoice.act = act; renderGame(); };
+  const pickBtn = (label, act, base = 'btn btn-ghost') => button(label, () => pick(act),
+    actKey(act) === actKey(fightChoice.act) ? 'btn' : base);
   box.append(el('p', 'label', melee ? 'ВДАРИТИ' : 'СТРІЛЯТИ'));
   const shootRow = el('div', 'row three');
   for (const d of DIRECTIONS) {
-    shootRow.append(button(DIRECTION_NAMES[d], () => turn({ action: 'shoot', target: fightChoice.target, dir: d, part: fightChoice.part })));
+    shootRow.append(pickBtn(DIRECTION_NAMES[d], { action: 'shoot', dir: d }));
   }
   box.append(shootRow);
 
@@ -610,31 +616,67 @@ function renderFight() {
     if (!g || !content.combat.grenades[g.id]) return;
     box.append(el('p', 'label', `${content.catalog[g.id].name.toUpperCase()} ×${g.qty}`));
     if (content.combat.grenades[g.id].type === 'smoke') {
-      box.append(button('Кинути', () => turn({ action: 'grenade', slot, dir: 'center' }), 'btn btn-ghost'));
+      box.append(pickBtn('Кинути', { action: 'grenade', slot, dir: 'center' }));
       return;
     }
     const row = el('div', 'row three');
-    for (const d of DIRECTIONS) row.append(button(DIRECTION_NAMES[d], () => turn({ action: 'grenade', slot, dir: d }), 'btn btn-ghost'));
+    for (const d of DIRECTIONS) row.append(pickBtn(DIRECTION_NAMES[d], { action: 'grenade', slot, dir: d }));
     box.append(row);
   });
   // Предмети з поясу (B24): аптечка, знеболювальне. Забирають хід.
   current.inventory.belt.forEach((it, slot) => {
     if (!it || !content.effects[it.id]) return;
-    box.append(button(`Використати: ${content.catalog[it.id].name} ×${it.qty}`,
-      () => turn({ action: 'item', slot }), 'btn btn-ghost'));
+    box.append(pickBtn(`Використати: ${content.catalog[it.id].name} ×${it.qty}`, { action: 'item', slot }));
   });
   if (combat.smoke > 0) box.append(el('p', 'muted small', `Дим: ще ${combat.smoke} ход(и). Вороги бачать гірше.`));
 
   const other = el('div', 'row');
-  other.append(button('Підійти', () => turn({ action: 'approach' }), 'btn btn-ghost'));
+  other.append(pickBtn('Підійти', { action: 'approach' }));
   for (const slot of WEAPON_SLOTS) {
     if (slot === combat.slot || weaponInSlot(current, content.combat, slot).error) continue;
     const it = slot === 'melee' ? (current.inventory.equipment.melee ?? { id: 'axe' }) : current.inventory.equipment[slot];
-    other.append(button(`Взяти: ${content.catalog[it.id].name}`, () => turn({ action: 'switch', slot }), 'btn btn-ghost'));
+    other.append(pickBtn(`Взяти: ${content.catalog[it.id].name}`, { action: 'switch', slot }));
   }
   box.append(other);
+
+  // Підсумок вибору й підтвердження ходу.
+  box.append(el('p', 'label', 'ВАШ ХІД'));
+  box.append(el('p', fightChoice.act ? null : 'muted', describeChoice(fightChoice, combat, melee)));
+  const go = button('Зробити хід', () => {
+    const act = fightChoice.act;
+    const choice = { ...act, dodge: fightChoice.dodge };
+    if (act.action === 'shoot') Object.assign(choice, { target: fightChoice.target, part: fightChoice.part });
+    fightChoice.act = null; // наступного ходу дію обирають заново
+    doAction((s) => fightTurn(s, ctx(), choice));
+  }, 'btn btn-go');
+  go.disabled = !fightChoice.act;
+  box.append(go);
   box.append(button('Втекти', () => doAction((s) => flee(s, ctx())), 'btn btn-danger'));
   app.append(box);
+}
+
+// Текст «що я зроблю цього ходу» над кнопкою «Зробити хід».
+function describeChoice(choice, combat, melee) {
+  const dodge = { left: 'відійти ліворуч', center: 'лишитися на місці', right: 'відійти праворуч' }[choice.dodge];
+  const a = choice.act;
+  if (!a) return `Оберіть дію. Ухилення: ${dodge}.`;
+  let what;
+  if (a.action === 'shoot') {
+    const foe = content.enemies[combat.enemies[choice.target].id].name;
+    const part = { head: ' в голову', torso: '', legs: ' по ногах' }[choice.part];
+    what = `${melee ? 'Вдарити' : 'Стріляти'} ${DIRECTION_NAMES[a.dir]}${part} — ціль: ${foe}`;
+  } else if (a.action === 'grenade') {
+    const name = content.catalog[current.inventory.belt[a.slot].id].name;
+    what = content.combat.grenades[current.inventory.belt[a.slot].id].type === 'smoke' ? `Кинути: ${name}` : `Кинути ${DIRECTION_NAMES[a.dir]}: ${name}`;
+  } else if (a.action === 'item') {
+    what = `Використати: ${content.catalog[current.inventory.belt[a.slot].id].name}`;
+  } else if (a.action === 'approach') {
+    what = 'Підійти ближче';
+  } else {
+    const it = a.slot === 'melee' ? (current.inventory.equipment.melee ?? { id: 'axe' }) : current.inventory.equipment[a.slot];
+    what = `Взяти: ${content.catalog[it.id].name}`;
+  }
+  return `${what}. Ухилення: ${dodge}.`;
 }
 
 // ---------- Старт ----------

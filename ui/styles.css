@@ -133,3 +133,5 @@ details.module .btn, details.module button { margin-top: 8px; }
 .row.three .btn { padding-left: 4px; padding-right: 4px; font-size: 0.9em; }
 .hint { margin: -2px 0 8px 4px; }
 .cell.death-mark { color: #e05a4f; font-weight: 700; }
+.btn.btn-go { display: block; width: 100%; margin-top: 8px; font-size: 1.05em; }
+.btn.btn-go:disabled { opacity: 0.45; }
