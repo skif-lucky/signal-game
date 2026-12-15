@@ -45,7 +45,12 @@ import { carriedWeight, maxCarryWeight, backpackSlotCount } from '../logic/inven
 import { registerServiceWorker } from './pwa.js';
 import { openStorage } from './storage.js';
 import { el, button, formatDate } from './dom.js';
-import { renderExportPanel, renderImportPanel } from './transfer-ui.js';
+import { renderImportPanel } from './transfer-ui.js';
+import { renderJournal } from './journal-ui.js';
+import {
+  renderSettings, loadSettings, applySettings, resetSettingsScreen,
+} from './settings-ui.js';
+import { recordJournal } from '../logic/journal.js';
 import { renderCityMap, resetMapSelection } from './map-ui.js';
 import { renderCharacter } from './character-ui.js';
 import { renderInventory, resetInventorySelection } from './inventory-ui.js';
@@ -63,7 +68,7 @@ let message = warning; // повідомлення для гравця (поми
 let importSlot = null; // у який слот зараз відкрито імпорт
 let content = null; // довідники з папки content/ (завантажуються на старті)
 let swapFor = null; // яку знахідку хочемо взяти замість речі з рюкзака (ІНВ-05)
-let screen = 'main'; // 'main' — укриття або вилазка; 'map', 'inventory', 'character'
+let screen = 'main'; // 'main' — укриття або вилазка; 'map', 'inventory', 'character', 'journal', 'settings'
 
 const nowIso = () => new Date().toISOString();
 
@@ -158,7 +163,8 @@ function startNewGame(slot) {
   screen = 'main';
   const fresh = createNewState({ seed: newSeed(), now: nowIso() });
   const opened = refreshUnlocks(fresh, content.locations).state; // стартові локації
-  const state = giveStartKit(opened, content.catalog, content.startKit).state; // стартовий набір (📝 для тесту)
+  const kit = giveStartKit(opened, content.catalog, content.startKit).state; // стартовий набір (📝 для тесту)
+  const state = recordJournal(opened, kit, ['newGame', 'startKit'], {}, journalCtx());
   const r = saveToSlot(storage, slot, state, nowIso());
   if (!r.ok) {
     message = r.error;
@@ -217,8 +223,9 @@ function checkUpgrades() {
   if (!current) return;
   const r = completeUpgrades(current, nowIso());
   if (r.events.length === 0) return;
-  const saved = autosave(storage, r.state, nowIso());
-  current = saved.ok ? saved.state : r.state;
+  const noted = recordJournal(current, r.state, r.events, r, journalCtx());
+  const saved = autosave(storage, noted, nowIso());
+  current = saved.ok ? saved.state : noted;
   message = 'Покращення завершено.';
 }
 
@@ -273,7 +280,18 @@ function navBar() {
   if (!current.raid) tab('Карта', 'map');
   tab('Інвентар', 'inventory');
   tab('Персонаж', 'character');
+  tab('Щоденник', 'journal');
   app.append(bar);
+  // Налаштування — шестерня вгорі праворуч (ІНТ-04).
+  const gear = button('⚙', () => {
+    screen = screen === 'settings' ? 'main' : 'settings';
+    resetSettingsScreen();
+    message = null;
+    renderGame();
+    window.scrollTo(0, 0);
+  }, screen === 'settings' ? 'gear active' : 'gear');
+  gear.setAttribute('aria-label', 'Налаштування');
+  app.append(gear);
 }
 
 // Екрани «Карта» і «Персонаж»: заголовок, повідомлення, вміст, панель.
@@ -283,7 +301,10 @@ function renderTabScreen(name) {
   showMessage(app);
   const view = { state: current, content, doAction, gameCtx: ctx(), rerender: renderGame };
   if (name === 'map') renderCityMap(app, view);
-  else renderCharacter(app, view);
+  else if (name === 'journal') renderJournal(app, view);
+  else if (name === 'settings') {
+    renderSettings(app, { ...view, slot: getActiveSlot(storage), storage, toSlots });
+  } else renderCharacter(app, view);
   navBar();
 }
 
@@ -308,7 +329,7 @@ function renderGame() {
     renderInventoryScreen();
     return;
   }
-  if (screen === 'map' || screen === 'character') {
+  if (['map', 'character', 'journal', 'settings'].includes(screen)) {
     renderTabScreen(screen);
     return;
   }
@@ -359,10 +380,19 @@ function renderGame() {
   // Нагадування про експорт (ЗБР-06) і сам експорт.
   const slot = getActiveSlot(storage);
   if (exportReminderDue(getExportInfo(storage, slot), current, nowIso())) {
-    app.append(el('p', 'notice', 'Давно не робили копію гри. Збережіть її у файл або код — це 10 секунд.'));
+    app.append(el('p', 'notice', 'Давно не робили копію гри. Збережіть її у файл або код у ⚙ Налаштуваннях — це 10 секунд.'));
   }
-  renderExportPanel(app, { state: current, slot, storage });
-  app.append(button('До вибору гри', () => { screen = 'main'; current = null; message = null; importSlot = null; renderSlots(); }, 'btn btn-ghost'));
+  // Копія гри й вихід до вибору гри — у «Налаштуваннях» (⚙ вгорі).
+  app.append(button('⚙ Налаштування й копія гри', () => { screen = 'settings'; message = null; renderGame(); window.scrollTo(0, 0); }, 'btn btn-ghost'));
+}
+
+// Вийти до вибору гри (з налаштувань).
+function toSlots() {
+  screen = 'main';
+  current = null;
+  message = null;
+  importSlot = null;
+  renderSlots();
 }
 
 // ---------- Екран 3: вилазка ----------
@@ -592,6 +622,8 @@ const EVENT_TEXT = {
   painkillerEnded: 'Знеболювальне перестало діяти.',
 };
 
+const journalCtx = () => ({ locations: content.locations, enemies: content.enemies, shelter: content.shelter });
+
 const ctx = () => ({
   catalog: content.catalog, loot: content.loot, enemies: content.enemies, locations: content.locations,
   combat: content.combat, effects: content.effects,
@@ -614,8 +646,10 @@ function doAction(action) {
   if (unlocked.opened.length > 0) {
     texts.push(`Відкрито: ${unlocked.opened.map((id) => content.locations[id].name).join(', ')}.`);
   }
-  const saved = autosave(storage, unlocked.state, nowIso());
-  current = saved.ok ? saved.state : unlocked.state;
+  // Щоденник: що сталося за цю дію (B28).
+  const noted = recordJournal(current, unlocked.state, r.events ?? [], r, journalCtx());
+  const saved = autosave(storage, noted, nowIso());
+  current = saved.ok ? saved.state : noted;
   if (r.note && !texts.length) texts.push(r.note);
   else if ((r.events ?? []).includes('fled')) texts.unshift(r.note); // ціна втечі — завжди на виду
   // Бій закінчився перемогою — показуємо, як минув останній хід.
@@ -786,6 +820,7 @@ function describeChoice(choice, combat, melee) {
 // Спершу — дані гри, потім вибір гри. Помилки в таблицях показуємо
 // списком: так автор одразу бачить, що виправити (SPEC ТЕХ-03).
 async function start() {
+  applySettings(loadSettings(storage)); // розмір тексту тощо (B28)
   try {
     content = await loadContent();
   } catch (e) {

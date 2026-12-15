@@ -179,3 +179,27 @@ body { padding-bottom: 72px; }
 .bar-fill.rad { background: var(--rad); }
 .stat-line { padding: 4px 0; border-top: 1px solid var(--line); }
 .group-title { margin-top: 6px; letter-spacing: 1px; text-transform: uppercase; }
+
+/* Щоденник (B28): польовий блокнот */
+.notebook { background-image: repeating-linear-gradient(transparent 0 27px, rgba(255, 255, 255, 0.04) 27px 28px); }
+.handwritten { font-style: italic; color: var(--text); }
+.stamp {
+  display: inline-block; padding: 0 6px; margin-left: 4px; border: 2px solid var(--accent); color: var(--accent);
+  font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 11px; letter-spacing: 1px; transform: rotate(-4deg);
+}
+.stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.stat-cell { display: flex; flex-direction: column; gap: 2px; padding: 8px; border: 1px solid var(--line); }
+.journal-day { font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 12px; letter-spacing: 2px; color: var(--accent); margin-top: 6px; }
+.journal-row { display: grid; grid-template-columns: 48px 1fr; gap: 8px; font-size: 15px; }
+.journal-time { font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 12px; color: var(--muted); padding-top: 2px; }
+
+/* Налаштування (B28): шестерня вгорі праворуч і великий текст */
+.gear {
+  position: fixed; top: 10px; right: 10px; z-index: 11; width: 44px; height: 44px;
+  border: 1px solid var(--line); border-radius: 50%; background: var(--surface); color: var(--muted);
+  font-size: 22px; line-height: 1; cursor: pointer;
+}
+.gear.active { color: var(--accent); border-color: var(--accent); }
+body.text-large { zoom: 1.15; }
+.tab { font-size: 13px; padding-left: 2px; padding-right: 2px; }
+body.text-large .tabbar, body.text-large .gear { zoom: 0.87; } /* панель і шестерня — звичайного розміру */

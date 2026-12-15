@@ -16,7 +16,7 @@ import { migrate } from './migrations.js';
 
 // Номер версії ФОРМАТУ збереження. Збільшується, коли змінюється
 // будова стану. Старі збереження тоді оновлює міграція (B10).
-export const CURRENT_FORMAT_VERSION = 1;
+export const CURRENT_FORMAT_VERSION = 2; // 2 — щоденник і підсумок (B28)
 
 // Скільки слотів у поясі (SPEC, ІНВ: пояс із 4 швидкими слотами).
 export const BELT_SLOTS = 4;
@@ -114,6 +114,10 @@ export function createNewState({ seed, now }) {
       dailies: [], // дейлі на сьогодні
       dailiesRefreshedAt: null,
     },
+
+    // Щоденник (B28): записи [{ day, minute, text }] і підсумок.
+    journal: [],
+    stats: { raids: 0, victories: 0, kills: 0, deaths: 0, fled: 0 },
 
     // Поточна вилазка або null, якщо гравець в укритті.
     raid: null,
