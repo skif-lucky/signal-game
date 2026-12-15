@@ -35,9 +35,17 @@ export function renderCharacter(app, { state, content }) {
   const head = el('div', 'card slot');
   head.append(el('p', 'big', `Рівень ${c.level} з ${c.maxLevel}`));
   pair(head, 'Досвід', c.xp);
+  if (c.progress.next) {
+    pair(head, `До рівня ${c.progress.next}`, c.progress.left, `(${c.progress.have}/${c.progress.need})`);
+    const track = el('div', 'meter-track');
+    const fill = el('div', 'meter-fill accent');
+    fill.style.width = `${Math.round((c.progress.have / c.progress.need) * 100)}%`;
+    track.append(fill);
+    head.append(track);
+  }
   if (state.raid) pair(head, 'Досвід цієї вилазки', fmt(c.raidXp), '(зарахується в укритті)');
   if (c.points > 0) pair(head, 'Вільні очки характеристик', c.points);
-  head.append(el('p', 'muted small', 'Підвищення рівня й розподіл очок з\'являться згодом (B33).'));
+  head.append(el('p', 'muted small', 'Рівень росте, коли досвід вилазки зараховано в укритті. Розподіл очок з\'явиться згодом (B33).'));
   app.append(head);
 
   // Стан.

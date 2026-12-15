@@ -10,7 +10,9 @@ import { isWeakened } from './death.js';
 import { carriedWeight, maxCarryWeight, overloadLimit } from './inventory.js';
 
 // Максимальний рівень персонажа (ПРС-08а).
-export const MAX_PLAYER_LEVEL = 100;
+import { MAX_PLAYER_LEVEL, levelProgress } from './levels.js';
+
+export { MAX_PLAYER_LEVEL };
 // Стартове значення базової характеристики (ПРС-09).
 export const START_CHARACTERISTIC = 5;
 
@@ -64,6 +66,7 @@ export function characterSheet(state, catalog) {
     level: p.level,
     maxLevel: MAX_PLAYER_LEVEL,
     xp: p.xp,
+    progress: levelProgress(state), // скільки до наступного рівня
     raidXp: state.raid?.xp ?? 0,
     hp: Math.ceil(p.hp),
     maxHp: effectiveMaxHp(state),

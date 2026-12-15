@@ -252,7 +252,8 @@ export function returnHome(state, locations, ctx = {}) {
   const xp = settleRaidXp(next, false);
   onRaidEnd(next);
   next.raid = null;
-  return { ok: true, state: next, events: [...r.events, 'home'], xp };
+  const levelUp = next.player.level > state.player.level ? ['levelUp'] : [];
+  return { ok: true, state: next, events: [...r.events, 'home', ...levelUp], xp };
 }
 
 // Що станеться з часом після кроку — для показу на кнопці.

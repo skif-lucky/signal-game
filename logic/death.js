@@ -15,6 +15,7 @@ import { restoreRng } from './rng.js';
 import { isNight } from './time.js';
 import { addItem } from './inventory.js';
 import { effectiveMaxHp, WEAKENED_MAX_HP } from './status.js';
+import { applyLevelUps } from './levels.js';
 
 // ---------- Числа 📝 (чернетка, SPEC ПРС-07а) ----------
 export const XP_DAY_FACTOR = 1.0;
@@ -38,11 +39,13 @@ export function gainRaidXp(state, amount) {
   return state;
 }
 
-// Зараховує досвід вилазки в досвід персонажа (змінює state на місці).
+// Зараховує досвід вилазки в досвід персонажа (змінює state на місці)
+// і підвищує рівень, якщо досвіду вистачає (logic/levels.js).
 export function settleRaidXp(state, died) {
   const earned = state.raid?.xp ?? 0;
   const gained = Math.floor(earned * (died ? XP_DEATH_FACTOR : 1));
   state.player.xp += gained;
+  applyLevelUps(state);
   return gained;
 }
 
@@ -95,7 +98,8 @@ export function wakeUp(state, ctx = {}) {
   p.satiety = Math.max(p.satiety, WAKE_STATS.satiety);
   p.water = Math.max(p.water, WAKE_STATS.water);
   next.rng = rng.getState();
-  return { ok: true, state: next, events: ['wokeUp'], lost, left, xp };
+  const events = next.player.level > state.player.level ? ['wokeUp', 'levelUp'] : ['wokeUp'];
+  return { ok: true, state: next, events, lost, left, xp };
 }
 
 // ---------- Позначка місця загибелі (Т-07г) ----------

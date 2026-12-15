@@ -70,6 +70,7 @@ export function recordJournal(prev, next, events = [], result = {}, ctx = {}) {
     const xp = result.xp ? ` Досвід +${result.xp}.` : '';
     push(s, `Повернулися з «${locName(prev.raid.location)}».${xp}`);
   }
+  if (has('levelUp')) push(s, `Новий рівень: ${s.player.level}. Максимум ХП +1, вільне очко характеристик.`);
   if (has('season')) push(s, `Настала пора року: ${getSeason(s).name.toLowerCase()}.`);
   if (has('startKit')) push(s, 'Отримали стартовий набір.');
 
